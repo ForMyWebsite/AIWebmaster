@@ -1,0 +1,9 @@
+{
+  "name": "Synapse AI learning portal",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "forwardPorts": [4173],
+  "portsAttributes": {
+    "4173": { "label": "Synapse", "onAutoForward": "openPreview" }
+  },
+  "postAttachCommand": "nohup node server.mjs > /tmp/synapse-preview.log 2>&1 < /dev/null &"
+}

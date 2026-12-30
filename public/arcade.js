@@ -239,7 +239,20 @@ export function bindArcade(main,records,fleet,rank,save){
     find('#air-streak').textContent=s.combo+' streak'
     find('#air-score').textContent=formatPoints(s.score)+' pts'
     find('#air-coins').innerHTML=money(s.credits)
-    find('.air-powers').innerHTML=Object.keys(s.powers).map(k=>`<span>${abilities[k].name} · ${k==='shield'?'1 hit':k==='double'?'2×':'1 gate'}</span>`).join('')
+    const tray=find('.air-powers')
+    const activePowers=Object.keys(s.powers)
+    for(const node of [...tray.children]){
+      if(!s.powers[node.dataset.power])node.remove()
+    }
+    for(const key of activePowers){
+      if(tray.querySelector('.power-'+key))continue
+      const tag=document.createElement('span')
+      tag.className='power-'+key
+      tag.dataset.power=key
+      tag.textContent=abilities[key].name+' · '+(key==='shield'?'1 hit':key==='double'?'2×':'1 gate')
+      tray.append(tag)
+      if(!s.reduced)tag.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:190})
+    }
     const upcoming=s.items.find(item=>!item.done)
     const status=find('#radar')
     status.textContent=upcoming?({crystal:'Crystal',hazard:'Avoid hazard',box:'Mystery box'})[upcoming.type]+' · lane '+(upcoming.lane+1):'Fly through the correct answer'
@@ -294,6 +307,7 @@ export function bindArcade(main,records,fleet,rank,save){
     if(!s.reduced)el.animate([{opacity:0,transform:'translate(-50%,10px)'},{opacity:1,transform:'translate(-50%,0)'}],{duration:165})
   }
   function resolve(){
+    const doubled=s.powers.double
     const result=scoreGate(s,records)
     logActivity('gate',s.index,result.right)
     if(result.over)settle()
@@ -310,8 +324,12 @@ export function bindArcade(main,records,fleet,rank,save){
     panel.hidden=false
     panel.classList.toggle('miss',!result.right)
     const bonus=result.fresh?missions[s.index].badge+' earned · +20 XP':result.reward?'Sector cleared · +10 credits included':''
-    panel.innerHTML=`<strong>${result.right?'Correct · +'+result.points+' points · +'+result.credits+' credits':'Correct answer · '+s.options[s.correct]}</strong>
+    const multiplier=doubled?'<span class="multiplier"> (2×)</span>':''
+    panel.innerHTML=`<strong>${result.right?'Correct · +'+result.points+' points'+multiplier+' · +'+result.credits+' credits':'Correct answer · '+s.options[s.correct]}</strong>
       <p>${s.why}</p>${bonus?'<b>'+bonus+'</b>':''}`
+    if(!s.reduced&&result.right){
+      find('#air-score').animate([{color:doubled?'#ffe078':'#84ffde',transform:'translateY(-3px)'},{color:'#fff',transform:'none'}],{duration:420})
+    }
     find('#radar').textContent=result.over?'Out of lives':s.expired.length?s.expired.join(' + ')+' expired':s.combo?s.combo+' correct in a row':'Next gate ready'
     delay=result.over?2.7:!result.right?3.45:bonus?2.3:Math.max(.95,1.85-(s.speed-1)*.55)
   }

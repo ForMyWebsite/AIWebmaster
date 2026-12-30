@@ -10,7 +10,7 @@ export function flightRenderer(canvas) {
   const {PI,sin,cos,min,max,abs,pow}=Math, tau=PI*2
   const clamp=(x,a=0,b=1)=>min(b,max(a,x))
   const lerp=(a,b,t)=>a+(b-a)*t
-  let w,h,dpr,sky,clouds,skyline,glitter,lastScene
+  let w,h,dpr,sky,nightSky,clouds,skyline,glitter,lastScene
   let g=ctx, deckSpeed=0, wakeX=0, wakeY=0, particles=[],pulses=[],laneCount=3,seed=109,reduced=false
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   function resize(){
@@ -163,6 +163,42 @@ export function flightRenderer(canvas) {
       glow(w*.5,horizon*1.11,w*.54,horizon*.31,'#6b9effae')
     })
     glitter=Array.from({length:74},()=>[random(),random(),random()])
+    nightSky=null
+  }
+
+  // Cache the second sky only when a pilot flies into dusk. Match the sun's
+  // position so the two light sources stay aligned during the transition.
+  function twilight(){
+    return layer(h*.53,()=>{
+      block(0,0,w,h*.53,grad(0,0,0,h*.53,'#010316','#041138','#0a276d','#5155ad','#ed8b80','#172350'))
+      const x=w*.635,y=h*.139,r=min(h*.086,w*.094)
+      glow(x,y,r*5,r*3,'#476cdb96')
+      for(let i=0;i<w*.42;i++){
+        const a=random()*w,b=random()*h*.35
+        const size=.55+1.25*random()
+        block(a,b,size,size,'#d5f6ff9f')
+        if(i%31===0)glow(a,b,8,3,'#b4d6ffbb')
+      }
+      g.save()
+      g.translate(x,y)
+      g.rotate(-.19)
+      const limb=g.createRadialGradient(-r*.38,-r*.32,r*.5,0,0,r)
+      limb.addColorStop(0,'#060e30')
+      limb.addColorStop(.86,'#163774')
+      limb.addColorStop(.98,'#54c5ff')
+      limb.addColorStop(1,'#cbfbff')
+      function rings(front){
+        for(const [size,weight,c] of [[2.28,.011,'#a5c4ffae'],[2.05,.09,'#78baff77'],[1.85,.024,'#cbfaffcc'],[1.67,.032,'#8fb2f58f']]){
+          g.beginPath()
+          g.ellipse(0,0,r*size,r*size*.12,0,front?0:PI,front?PI:tau)
+          g.strokeStyle=c;g.lineWidth=max(.6,r*weight);g.stroke()
+        }
+      }
+      rings(false)
+      oval(0,0,r,r,limb)
+      rings(true)
+      g.restore()
+    })
   }
 
 
@@ -187,12 +223,21 @@ export function flightRenderer(canvas) {
     const menu=mode==='menu'
     const ahead=-offset*.07-turn*.04
     const horizon=h*(menu?.54:.407)
-    // Overscan the photographic layers. The near district moves further than
+    // Overscan the background layers. The near district moves further than
     // the mountains when a bank changes the viewing direction.
     const padding=.055+abs(turn)*.025
-    g.drawImage(sky,w*(ahead*.23-padding),-h*.068,w*(1+padding*2),h*1.15)
+    const dusk=view.dusk
+    const skyX=w*(ahead*.23-padding),skyWidth=w*(1+padding*2)
+    g.drawImage(sky,skyX,-h*.068,skyWidth,h*1.15)
+    if(dusk){
+      nightSky??=twilight()
+      g.globalAlpha=dusk
+      g.drawImage(nightSky,skyX,-h*.068,skyWidth,h*.53*1.15)
+      g.globalAlpha=1-.68*dusk
+    }
     const shift=((t*.008*w+travel*.003*w+ahead*w*.4)%w+w)%w
     for(const x of [shift-w,shift])g.drawImage(clouds,x,0,w,horizon)
+    g.globalAlpha=1
     g.drawImage(skyline,(ahead-.11)*w,-h*.03,w*1.22,h*.88)
     block(0,h*.5,w,h*.62,grad(0,h*.5,0,h,'#07143700','#061035','#03081e'))
     if(!menu){
@@ -282,6 +327,11 @@ export function flightRenderer(canvas) {
     // Layered panels, grooves and individual guide lamps.
     const finish=grad(0,horizon,0,h,'#8dbdf1','#3c649e','#1e3868','#152849','#0c1630')
     band(-.15,count+.15,.01,end,finish)
+    if(view.dusk){
+      g.globalAlpha=view.dusk
+      band(-.15,count+.15,.01,end,grad(0,horizon,0,h,'#364e9e','#14275c','#091639','#050c26','#040920'))
+      g.globalAlpha=1
+    }
     for(let i=0;i<count;i++){
       band(i+.11,i+.89,.05,end,'#091a3930')
       for(const offset of [.068,.24,.36,.64,.76,.932])rail(i+offset,.065,end,'#051b3899',1)
@@ -563,7 +613,9 @@ export function flightRenderer(canvas) {
     const motion=(s.mode==='flying'?speed:menu?.35:.18)*(s.powers?.slow?.7:1)
     if(!reduced)deckSpeed+=dt*motion*.66
     const altitude=416+15*sin((s.travel||0)*.64)-abs(turn)*3
-    const view={pov,turn,offset,surge,altitude}
+    const phase=(s.travel||0)%48
+    const dusk=show||reduced?0:clamp((min(phase,48-phase)-6)/12)
+    const view={pov,turn,offset,surge,altitude,dusk:dusk*dusk*(3-2*dusk)}
     // The landscape banks independently of the pilot's instruments. A small
     // camera displacement absorbs collisions without shaking the answer text.
     g.save()
@@ -578,7 +630,7 @@ export function flightRenderer(canvas) {
     if(show){
       x=w*(preview||small?.5:.705)
       y=h*(preview?.49:small?.31:.51)
-      size=preview?min(w*.36,h*.5):small?min(w*.32,h*.219):min(w*.22,h*.455)
+      size=preview?min(w*.34,h*(h<270?.39:.47)):small?min(w*.32,h*.219):min(w*.22,h*.455)
       glow(x,y,size*1.55,size*.85,'#131d428e')
     }else{
       x=view.x
@@ -623,5 +675,5 @@ export function flightRenderer(canvas) {
       particles.push({x,y,dx:speed*cos(a),dy:speed*sin(a)-100,life:.38+random()*.52,color:i%3?color:'#f1fcff',size:1.1+2*random()})
     }
   }
-  return {draw,burst,destroy(){observer.disconnect();sky=clouds=skyline=glitter=null;particles=[];pulses=[]}}
+  return {draw,burst,destroy(){observer.disconnect();sky=nightSky=clouds=skyline=glitter=null;particles=[];pulses=[]}}
 }

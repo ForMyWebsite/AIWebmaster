@@ -10,6 +10,7 @@ test('Free Play flies through two complete mixed decks, with new questions until
   const s=newRun(readFleet(null),'free',()=>.36)
   const records=readRecords(null)
   const deckSize=missions.reduce((n,m)=>n+m.rounds.length,0)
+  const review=new Set()
   for(let deck=0;deck<2;deck++){
     const seen=new Set(),topics=new Set()
     for(let i=0;i<deckSize;i++){
@@ -27,7 +28,9 @@ test('Free Play flies through two complete mixed decks, with new questions until
       assert.ok(s.options[s.correct])
       assert.equal(s.items[0].type,'box')
       assert.equal(s.items.length,s.answers<6?3:s.answers<15?4:5)
+      assert.ok(s.items.every((item,i)=>!i||item.lane!==s.items[i-1].lane))
       s.lane=i%2?s.correct:(s.correct+1)%s.lanes
+      if(s.lane!==s.correct)review.add(s.question)
       const result=scoreGate(s,records)
       assert.equal(result.over,false)
       assert.equal(s.lives,null)
@@ -36,7 +39,7 @@ test('Free Play flies through two complete mixed decks, with new questions until
   }
   assert.equal(s.answers,216)
   assert.equal(s.hits,108)
-  assert.equal(s.missed.length,108)
+  assert.deepEqual(s.missed.map(m=>m.question),[...review])
 })
 
 test('flight pace rises to under four seconds by gate 20 and Time shift temporarily slows it',()=>{
@@ -153,7 +156,7 @@ test('a pickup works once, shield absorbs a single hazard and magnet pulls a cry
   takeItem(s,s.items.find(item=>item.type==='crystal'))
   assert.equal(s.score,20)
   assert.equal(s.credits,2)
-  s.lane=0
+  s.lane=s.items.find(item=>item.type==='hazard').lane
   takeItem(s,s.items.find(item=>item.type==='hazard'))
   assert.equal(s.score,20)
   assert.equal(s.shields,1)

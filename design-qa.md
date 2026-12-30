@@ -8,7 +8,7 @@ The two sets of Swarm screenshots supplied by the requester guided the black and
 
 - Home pairs a moving particle arc with a left-aligned introduction. The rotating mesh displays actual learning progress. A count-based predictor replaces the reference's incident chart, and a lesson map connects each topic to its practice lab and Signal Run.
 - The subject selector and highlighted study prompt adapt the reference's integration and policy examples. The FAQ supports search and topic filters. A moving blue horizon closes the page.
-- Taller banners blend into the reading area on scroll. The lab knot, flight gates, orbiting progress rings and reference ribbons use a common particle renderer. The mobile layout moves the artwork above the copy. The footer and operating system support reduced motion.
+- Taller banners blend into the reading area on scroll. The lab knot, orbiting progress rings and reference ribbons use a common particle renderer. Signal Run projects its gates onto the runway and shifts from daylight to a starry sky over a long flight. The footer and operating system support reduced motion.
 - The full lesson works without external media. Lessons load a privacy-enhanced embedded player automatically. Playback waits for the viewer. The standalone file links directly to the publisher's YouTube page because local files may lack the web referrer the embedded player needs.
 
 ## Signal Run design and review checklist
@@ -24,6 +24,17 @@ Run `npm test` for the repository checks. For a manual review of the current gam
 3. In Ranked, try empty and invalid profile fields, then create a fictional local pilot. Verify the third wrong answer ends a flight and that the RP breakdown agrees with the standings and history. Check the 15 RP early exit after the countdown, the zero floor and the absence of duplicate charges on reload.
 4. Inspect all eight aircraft previews. Try rotating the model, canceling and confirming a purchase, and changing the equipped aircraft. Check the attachment for each power and its effect on the next gate. Test both WebGL 2 and the Canvas fallback.
 5. Check that each topic checkpoint carries across flights and that replaying a cleared topic does not award its XP twice. Follow a missed answer to its lesson. Reset progress and verify that the local pilot, history and equipment are cleared.
+
+## Signal Run verification
+
+The revised game was tested locally in isolated Chrome profiles. No scores or purchases from review sessions ship with the site.
+
+- All 28 Node tests passed. They cover the portal and game, including two passes through the full deck, an 84-gate Ranked run, rank calculation and recovery of saved state.
+- A real-time Ranked flight lost a life on each wrong answer, ended on the third miss and saved its report. Reloading restored the pilot and RP. A second flight landed after the countdown and lost 15 RP once.
+- A browser test with an accelerated clock completed a 35-gate Ranked flight with 32 correct answers and a promotion to Silver. A separate 120-gate Free Play flight had 108 unique questions before the reshuffle, four lanes, all five power types and unchanged RP. The test clock ran only in the isolated browser.
+- Bought Atlas, Nova, both upgrades and Ember paint with earned credits. Checked the 465-credit deduction, loadout and camera setting after reload. Canceled a purchase in another session. Confirmed that clearing progress removed the local pilot, history and inventory.
+- Checked keyboard steering, clickable gates, the C shortcut and camera button. Chrome touch emulation covered a swipe, lane buttons, gate selection and camera switching. Compared all eight previews and checked the Canvas fallback with WebGL disabled.
+- Checked the game menu, garage, standings, profile and flight across 320, 375, 430, 768, 1024, 1440 and 1920 px widths. A landscape check at 844 × 390 found controls below the fold. The revised flight layout uses the available screen height and keeps Land and the camera control visible. Screenshots at gate 21 also covered four lanes in both views and the nighttime transition.
 
 ## Earlier portal verification
 

@@ -64,15 +64,23 @@ export function startRound(s){
   s.expired=[]
   s.last=null
   s.mode='flying'
-  s.lanes=s.score>=rules.fourthLane?4:s.lanes
+  if(s.lanes===3&&s.score>=rules.fourthLane){
+    // Preserve the physical position on the runway as the lane markings split.
+    s.ship=(s.ship+.5)*4/3-.5
+    s.lanes=4
+  }
   const incorrect=shuffled(options.filter((_,i)=>i!==answer),random).slice(0,s.lanes-1)
   s.options=shuffled([options[answer],...incorrect],random)
   s.correct=s.options.indexOf(options[answer])
   const pattern=s.answers>=15?['box','crystal','hazard','crystal','hazard']:
     s.answers>=6?['box','crystal','hazard','crystal']:['box','hazard','crystal']
-  s.items=pattern.map((type,i)=>({
-    type,lane:Math.floor(random()*s.lanes),at:.15+i*.51/(pattern.length-1),done:false
-  }))
+  // Leave a clear line of sight to the next object, even on the outer lanes.
+  let previous=-1
+  s.items=pattern.map((type,i)=>{
+    const lane=i?(previous+1+Math.floor(random()*(s.lanes-1)))%s.lanes:Math.floor(random()*s.lanes)
+    previous=lane
+    return {type,lane,at:.15+i*.51/(pattern.length-1),done:false}
+  })
   if(s.upgraded&&s.answers%3===0)applyPower(s,airframes.find(f=>f.id===s.craft).power)
 }
 
@@ -152,7 +160,9 @@ export function scoreGate(s,records){
   }else{
     if(s.type==='ranked')s.lives--
     s.combo=0
-    s.missed.push({question:s.question,answer:s.options[s.correct],why:s.why,lesson:s.lesson})
+    if(!s.missed.some(m=>m.question===s.question)){
+      s.missed.push({question:s.question,answer:s.options[s.correct],why:s.why,lesson:s.lesson})
+    }
   }
   const rec=records[s.index],group=s.sectors[s.index],topic=s.topics[s.index]
   topic.answered++

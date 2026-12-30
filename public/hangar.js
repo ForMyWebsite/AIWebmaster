@@ -143,7 +143,7 @@ export function reportView(fleet,s,records){
   const unlocked=earnedTitles(fleet).filter((item,i)=>item[2]&&!s.initialTitles[i])
   const modeTitle=s.type==='ranked'?'Ranked':'Free Play'
   const message=s.last?.over?'Flight over':s.answers&&s.hits===s.answers?'Perfect accuracy':'Flight complete'
-  const mistakes=[...new Map(s.missed.map(item=>[item.question,item])).values()]
+  const mistakes=s.missed
   return `<div class="bay debrief">
     ${cockpitNav(message,fleet.credits)}
     <div class="bay-score"><div><span>${modeTitle} · Flight score</span><h3>${formatPoints(s.score)} <small>pts</small></h3>

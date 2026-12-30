@@ -87,9 +87,9 @@
 .bay-earnings{color:#9bf8db;margin-bottom:1.25rem;justify-content:start}
 .bay-earnings div{display:flex;align-items:center;gap:.55rem}
 .flight-numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:linear-gradient(130deg,#143c86 0%,#09172f 44%);margin-block:2rem}
-.flight-numbers>div{border:1px solid #89b6ff24;padding:clamp(.9rem,1.7vw,1.6rem)}
+.flight-numbers>div{border:1px solid #89b6ff24;padding:clamp(.9rem,1.7vw,1.6rem);grid-template-columns:minmax(0,1fr);gap:.5rem}
 .flight-numbers dt{color:#c6ddff;font-size:.93rem}
-.flight-numbers dd{font-size:clamp(1.25rem,2.2vw,2rem);color:white;letter-spacing:-.04em;font-weight:560}
+.flight-numbers dd{font-size:clamp(1.25rem,2.2vw,2rem);color:white;letter-spacing:-.04em;font-weight:560;line-height:1.18;overflow-wrap:anywhere}
 .bay-columns h3,.bay.debrief>h3{margin-block:.65rem 1rem;font-size:1.73rem}
 .bay-columns p{line-height:1.6;margin-bottom:1.4rem}
 .bay-title,.bay-columns a,.flight-review{border-bottom:1px solid #2a3951;gap:1rem;padding:1rem 0}
@@ -109,6 +109,10 @@
 .air-task h2{font-size:clamp(1.22rem,2vw,2.1rem);letter-spacing:-.025em;font-weight:530;line-height:1.26}
 .air-powers{position:absolute;left:0;top:100%;right:0;padding:.35rem;justify-content:center;flex-wrap:wrap;font-size:.88rem;pointer-events:none}
 .air-powers span{padding:.15rem .7rem;border-radius:.2rem;background:#072444e8;color:#95efff;border:1px solid #4bcfff}
+.air-powers .power-double{color:#ffe598;border-color:#ffd870;background:#33230c}
+.air-powers .power-slow{color:#ece3ff;border-color:#c8b5ff;background:#271a45}
+.air-powers .power-magnet{color:#ffdbb6;border-color:#ffae75;background:#391a0d}
+.air-feedback .multiplier{color:#ffdf70;font-weight:680}
 .air-track{flex:1;position:relative;min-height:0;touch-action:pan-y;isolation:isolate;background:#071733}
 .air-answers button{position:absolute;top:0;left:0;margin:auto;text-align:center;color:white;line-height:1.2;font-weight:590;letter-spacing:-.02em;font-size:clamp(1rem,1.5vw,1.75rem);min-height:2.8rem;padding:.42em .23em;background:#031435e8;border:1px solid #7193be;border-radius:.36rem;text-shadow:0 1px 4px #001;overflow-wrap:anywhere}
 .air-answers button b{color:#9ccfff;font-size:.84em;margin-right:.25em}
@@ -212,6 +216,10 @@
   .air-answers button{font-size:clamp(.78rem,3.25vw,.98rem);padding:.4em .1em;hyphens:auto}
 }
 @media(max-width:500px){
+  .air-logo{font-size:9.6vw}
+  .air-balance{font-size:.8rem}
+  .bay-model{height:clamp(13.5rem,60vw,16rem)}
+  .debrief .bay-top h2{font-size:clamp(1.1rem,5.6vw,1.36rem)}
   .air-hud{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:.2rem .44rem;font-size:.8rem;line-height:1.23}
   #land{grid-area:1/4/3/5}
   #air-score{margin:0}
@@ -234,16 +242,32 @@
   #camera{padding-inline:.47rem}
   .air-task h2{font-size:1.08rem}
 }
+@media(max-height:625px) and (orientation:portrait){
+  .air-flight{min-height:29rem}
+  .air-task{padding-block:.48rem}
+  .air-controls{gap:.43rem;padding-block:.5rem}
+  .air-answers button{padding-block:.28em}
+  .air-powers{padding:.12rem}
+}
 @media(max-height:600px) and (orientation:landscape){
-  .air-flight{min-height:22rem}
+  .air-flight{min-height:17rem}
   .air-controls,.air-hud{padding-block:.3rem;flex-wrap:nowrap}
   .air-guidance{flex:1;font-size:.82rem}
   .air-guidance small{display:none}
   .air-task{padding-block:.45rem}
   .air-task h2{font-size:1rem}
-  .air-powers{justify-content:start}
-  .air-answers button{font-size:.82rem;min-height:2rem}
+  .air-powers{justify-content:center;padding:.08rem;font-size:.73rem}
+  .air-powers span{padding:.05rem .35rem}
+  .air-answers button{font-size:.82rem;min-height:2rem;padding:.2em}
   .air-feedback{padding:.45rem;bottom:.2rem;font-size:.9rem}
   .air-feedback p{margin:0;font-size:.84rem}
   #air-lanes button,#camera,#land{height:2rem;min-height:2rem}
+}
+@media(max-height:430px) and (orientation:landscape){
+  body:has(.air-flight) header{display:none}
+  .air-flight{height:100svh}
+  .air-hud,.air-controls{gap:.6rem;padding-inline:1.7%}
+  .air-hud{font-size:.8rem}
+  #camera,#air-lanes button,#land{min-height:2.35rem}
+  #air-lanes button{width:2.35rem}
 }

@@ -6,8 +6,8 @@ import * as pages from '../public/pages.js'
 import { glossary, sources } from '../public/resources.js'
 import { renderLab, predict, labTokenCounts } from '../public/lab.js'
 import { videos } from '../public/videos.js'
-import { missions, readRecords, gameBadges, gameXP, readFleet } from '../public/fleet.js'
-import {arcadePage} from '../public/hangar.js'
+import { missions, readRecords, gameBadges, gameXP, readFleet, airframes } from '../public/fleet.js'
+import {arcadePage, vehicleBay} from '../public/hangar.js'
 
 const tools=['classifier','prompt','evidence','tokens']
 
@@ -121,25 +121,38 @@ test('token predictions count context, repeats and removed samples without cross
   assert.deepEqual(counts(['one'],['one two one three one two'],1),{two:2,three:1})
 })
 
-test('all flight missions have distinct answer lanes, explanations and a valid review lesson',()=>{
-  assert.equal(missions.length,3)
-  assert.equal(new Set(missions.map(m=>m.badge)).size,3)
+test('the launch menu has exactly two modes and every aircraft has a preview in both bays',()=>{
   const view=arcadePage(readRecords(null),readFleet(null))
   assert.doesNotMatch(view,/undefined|\[object Object\]/)
   assert.match(view,/Garage/)
   assert.match(view,/Shop/)
-  assert.match(view,/untimed/i)
+  assert.deepEqual([...view.matchAll(/data-mode="([^"]+)"/g)].map(m=>m[1]),['free','ranked'])
+  assert.doesNotMatch(view,/untimed|sprint|cruise|boost/i)
+  assert.equal(airframes.length,8)
+  const fleet=readFleet(null)
+  for(const shop of [true,false])for(const part of ['craft','upgrade']){
+    const html=vehicleBay(fleet,shop,fleet,part)
+    assert.deepEqual([...html.matchAll(/<canvas[^>]+data-model="([^"]+)"/g)].map(m=>m[1]),airframes.map(plane=>plane.id))
+  }
+})
+
+test('all flight missions have distinct answer lanes, explanations and a valid review lesson',()=>{
+  assert.equal(missions.length,3)
+  assert.equal(new Set(missions.map(m=>m.badge)).size,3)
+  const questions=new Set()
   for(const m of missions){
     assert.ok(path.includes(m.route),m.route)
-    assert.ok(view.includes(m.name) && m.badge)
-    assert.equal(m.rounds.length,9)
-    assert.equal(new Set(m.rounds.map(([question])=>question)).size,m.rounds.length)
-    for(const [question,choices,correct,why] of m.rounds){
+    assert.ok(m.name && m.badge)
+    assert.equal(m.rounds.length,36)
+    for(const [question,choices,correct,why,lesson] of m.rounds){
+      assert.ok(path.includes(m.route.split('/')[0]+'/'+lesson),question)
       assert.equal(choices.length,4)
       assert.equal(new Set(choices).size,4)
       assert.ok(question && choices[correct] && why)
+      questions.add(question)
     }
   }
+  assert.equal(questions.size,108)
 })
 
 test('mission records recover safely and award 20 XP once per cleared mission',()=>{

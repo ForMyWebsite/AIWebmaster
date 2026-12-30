@@ -1,7 +1,9 @@
+import {drawAircraft} from './aircraft.js'
+import {profilePage,leaderboardPage,bindRanking,settleRanking} from './ranking.js'
 import {flightRenderer} from './flight.js'
-import {missions,abilities,fleetGoods,loadout,purchase,equip} from './fleet.js'
-import {newRun,startRound,targetSpeed,gateSeconds,takeItem,scoreGate,bankRun,rules} from './run.js'
-import {arcadePage,missionDetail,vehicleBay,statistics,howToFly,reportView,formatPoints,money} from './hangar.js'
+import {missions,airframes,abilities,fleetGoods,loadout,purchase,equip} from './fleet.js'
+import {newRun,startRound,advanceSpeed,takeItem,scoreGate,bankRun,rules} from './run.js'
+import {arcadePage,launchText,modeDescription,vehicleBay,statistics,howToFly,reportView,formatPoints,money} from './hangar.js'
 import {logActivity} from './activity.js'
 import {icon} from './icons.js'
 
@@ -9,7 +11,7 @@ function cockpit(){
   return `<div class="air-flight" tabindex="-1">
     <div class="air-hud">
       <span id="air-gate"></span><span id="air-speed"></span>
-      <span id="air-life"></span><b id="air-score"></b><span id="air-coins"></span>
+      <span id="air-life"></span><span id="air-streak"></span><b id="air-score"></b><span id="air-coins"></span>
       <button id="land">Land</button>
     </div>
     <div class="air-task"><h2 id="task" aria-live="polite"></h2>
@@ -24,24 +26,62 @@ function cockpit(){
     <div class="air-distance"><i></i></div>
     <div class="air-controls">
       <div class="air-guidance"><span id="radar" role="status"></span>
-        <small>Tap a gate or use A / D, arrows or number keys. Space to advance.</small>
+        <small>Tap a gate or use A / D, arrows or number keys. Press C to switch views.</small>
       </div>
       <div id="air-lanes" role="group" aria-label="Steer by number"></div>
-      <button class="btn blue" id="advance"></button>
+      <button id="camera" aria-keyshortcuts="C" aria-label="Switch to cockpit">
+        <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12H2V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="12" r="4"/></svg>
+        <span>Cockpit</span><kbd>C</kbd></button>
     </div>
   </div>`
 }
-export function bindArcade(main,records,fleet,save,mission=0){
+function inspectAircraft(root,look,fleet,state){
+  for(const thumb of root.querySelectorAll('.plane-thumb')){
+    const craft=thumb.dataset.model
+    const installed=fleet.owned.upgrade.includes(craft)
+    const preview=!!thumb.closest('.upgrade')
+    const power=airframes.find(model=>model.id===craft).power
+    drawAircraft(thumb.getContext('2d'),106,62,97,{
+      ...look,craft,mode:'thumbnail',upgraded:installed||preview,powers:preview?{[power]:1}:{},
+      spin:0,reduced:true,turn:0,speed:1
+    },0,true)
+  }
+  const model=root.querySelector('.bay-model canvas')
+  const rotate=delta=>{
+    state.spin+=delta
+    const degrees=((Math.round(state.spin*180/Math.PI)%360)+360)%360
+    model.setAttribute('aria-valuenow',degrees)
+  }
+  rotate(0)
+  root.querySelectorAll('[data-rotate]').forEach(btn=>btn.onclick=()=>rotate(+btn.dataset.rotate*Math.PI/6))
+  model.onkeydown=e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      rotate((e.key==='ArrowRight'?1:-1)*Math.PI/12)
+      e.preventDefault()
+    }
+  }
+  let lastX
+  model.onpointerdown=e=>{lastX=e.clientX;model.setPointerCapture(e.pointerId)}
+  model.onpointermove=e=>{
+    if(model.hasPointerCapture(e.pointerId)&&lastX!=null){
+      rotate((e.clientX-lastX)*Math.PI*2/model.clientWidth)
+      lastX=e.clientX
+    }
+  }
+  model.onlostpointercapture=()=>{lastX=null}
+}
+
+export function bindArcade(main,records,fleet,rank,save){
   const root=main.querySelector('.air')
   const find=sel=>root.querySelector(sel)
   const isReduced=()=>document.documentElement.classList.contains('still')
-  let pace=isReduced()?'step':'cruise'
+  let type='free'
   let screen,scene,look,category='craft',s,seen=true
-  let lastTime=0,t=0,frame,delay=0,boost=0,toastUntil=0,prevScroll=0
+  let lastTime=0,t=0,frame,delay=0,toastUntil=0,prevScroll=0
   let gates=[],laneBtns=[],active=false
   function renderScene(){
     scene?.destroy()
-    const canvas=find('canvas')
+    const canvas=find('canvas:not(.plane-thumb)')
     scene=canvas?flightRenderer(canvas):null
   }
   function present(html,focus='h2',reset=true){
@@ -60,13 +100,18 @@ export function bindArcade(main,records,fleet,save,mission=0){
     if(view==='menu'){
       look=loadout(fleet)
       s={...look,mode:'menu',lane:1,ship:1,lanes:3,powers:{},items:[]}
-      present(arcadePage(records,fleet,mission,pace),reset?'#launch':'h2',reset)
-      find('#mission').onchange=e=>{
-        mission=Number(e.target.value)
-        find('.air-record').innerHTML=missionDetail(records,mission)
-      }
-      find('#speed').onchange=e=>pace=e.target.value
+      present(arcadePage(records,fleet,rank,type),reset?'#launch':'h2',reset)
+      const modes=[...root.querySelectorAll('[data-mode]')]
+      modes.forEach(b=>b.onclick=()=>{
+        type=b.dataset.mode
+        modes.forEach(el=>el.setAttribute('aria-pressed',el===b))
+        find('#mode-info').textContent=modeDescription(type)
+        find('#launch span:last-child').textContent=launchText(type,rank)
+      })
       find('#launch').onclick=start
+    }else if(view==='leaderboard'||view==='profile'){
+      present(view==='profile'?profilePage(rank):leaderboardPage(rank))
+      bindRanking(root,rank,save,()=>{type='ranked';start()})
     }else if(view==='garage'||view==='shop'){
       if(reset){look=loadout(fleet);category='craft'}
       bay(focus,reset)
@@ -78,8 +123,14 @@ export function bindArcade(main,records,fleet,save,mission=0){
   function bay(focus,reset=false){
     const shop=screen==='shop',type=category,id=type==='upgrade'?look.craft:look[type]
     const part=fleetGoods[type].find(item=>item.id===id)
-    s={...look,mode:'preview',powers:{},lane:1,ship:1,lanes:3,items:[],upgraded:fleet.owned.upgrade.includes(look.craft)||type==='upgrade'}
+    const spin=s?.mode==='preview'?s.spin:0
+    const power=airframes.find(c=>c.id===look.craft).power
+    s={...look,mode:'preview',spin,powers:type==='upgrade'?{[power]:1}:{},lane:1,ship:1,lanes:3,items:[],upgraded:fleet.owned.upgrade.includes(look.craft)||type==='upgrade'}
     present(vehicleBay(fleet,shop,look,type),focus,reset)
+    inspectAircraft(root,look,fleet,s)
+    const list=find('.bay-list')
+    const selected=list.querySelector('[aria-pressed=true]')
+    if(selected)list.scrollTop=Math.max(0,selected.offsetTop-(list.clientHeight-selected.offsetHeight)/2)
     const announce=msg=>find('.bay-announcement').textContent=msg
     const itemSelector='[data-item="'+id+'"]'
     find('#fit').onclick=()=>{
@@ -126,17 +177,18 @@ export function bindArcade(main,records,fleet,save,mission=0){
   }
   function commit(){
     if(!s.started)return
-    records[mission].best=Math.max(records[mission].best,s.score)
     bankRun(fleet,s)
     save()
   }
   function start(){
+    if(type==='ranked'&&!rank.profile)return show('profile')
     active=true
     screen='play'
     root.dataset.view=screen
-    s=newRun(fleet,mission,pace)
+    s=newRun(fleet,type)
     s.reduced=isReduced()
     present(cockpit(),'.air-flight')
+    find('#air-life').toggleAttribute('data-ranked',s.type==='ranked')
     const track=find('.air-track')
     let startX
     track.onpointerdown=e=>{startX=e.clientX}
@@ -151,29 +203,43 @@ export function bindArcade(main,records,fleet,save,mission=0){
         steer(Math.floor((e.clientX-rect.left)*s.lanes/rect.width))
       }
     }
-    find('#advance').onclick=advance
+    find('#camera').onclick=switchView
+    cameraLabel()
     find('#land').onclick=finish
     nextGate()
-    if(!s.reduced&&pace!=='step'){
-      s.mode='countdown'
-      delay=2.4
-      find('#advance').disabled=true
-      find('#countdown').hidden=false
-      find('#countdown').textContent='3'
-    }else s.started=true
+    s.mode='countdown'
+    delay=2.4
+    find('#countdown').hidden=false
+    find('#countdown').textContent='3'
+  }
+  function cameraLabel(){
+    const button=find('#camera')
+    const label=s.camera==='cockpit'?'Chase':'Cockpit'
+    button.querySelector('span').textContent=label
+    button.setAttribute('aria-label','Switch to '+label.toLowerCase()+' view (C)')
+  }
+  function switchView(){
+    fleet.camera=s.camera=s.camera==='cockpit'?'chase':'cockpit'
+    cameraLabel()
+    save()
+  }
+  function settle(){
+    if(s.started&&s.type==='ranked'&&!s.rankResult)s.rankResult=settleRanking(rank,s)
+    commit()
   }
   function finish(){
     if(!active)return
     active=false
-    commit()
+    settle()
     show(s.started?'end':'menu')
   }
   function hud(){
     find('#air-gate').textContent='Gate '+(s.answers+(s.mode==='feedback'?0:1))
-    find('#air-life').textContent=(rules.missLimit-s.answers+s.hits)+' lives'
+    find('#air-life').textContent=s.lives===null?'Free Play':s.lives+(s.lives===1?' life':' lives')
+    find('#air-streak').textContent=s.combo+' streak'
     find('#air-score').textContent=formatPoints(s.score)+' pts'
     find('#air-coins').innerHTML=money(s.credits)
-    find('.air-powers').innerHTML=Object.keys(s.powers).map(k=>`<span>${abilities[k].name} · ${k==='shield'?'1 hit':'1 gate'}</span>`).join('')
+    find('.air-powers').innerHTML=Object.keys(s.powers).map(k=>`<span>${abilities[k].name} · ${k==='shield'?'1 hit':k==='double'?'2×':'1 gate'}</span>`).join('')
     const upcoming=s.items.find(item=>!item.done)
     const status=find('#radar')
     status.textContent=upcoming?({crystal:'Crystal',hazard:'Avoid hazard',box:'Mystery box'})[upcoming.type]+' · lane '+(upcoming.lane+1):'Fly through the correct answer'
@@ -187,13 +253,12 @@ export function bindArcade(main,records,fleet,save,mission=0){
       if(target>=s.lanes||target<0)return
     }
     s.lane=target
-    if(s.reduced||pace==='step')s.ship=s.lane
+    if(s.reduced)s.ship=s.lane
     for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>b.setAttribute('aria-pressed',s.lane===i))
   }
   function nextGate(){
     const previous=s.lanes
     startRound(s)
-    boost=0
     find('.air-feedback').hidden=true
     find('#pickup').textContent=''
     find('#task').textContent=s.question
@@ -204,11 +269,10 @@ export function bindArcade(main,records,fleet,save,mission=0){
     for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>b.onclick=()=>steer(i))
     steer(s.lane)
     markScanner()
-    find('#advance').textContent=pace==='step'?'Advance':'Boost'
     find('.air-flight').focus({preventScroll:true})
     hud()
     if(s.lanes!==previous)notify('Fourth lane unlocked','#93edff')
-    else if(s.answers>0&&s.answers%4===0)notify('Sector '+(1+s.answers/4),'#adceff')
+
   }
   function markScanner(){
     if(s.disabled<0)return
@@ -231,8 +295,9 @@ export function bindArcade(main,records,fleet,save,mission=0){
   }
   function resolve(){
     const result=scoreGate(s,records)
-    logActivity('gate',mission,result.right)
-    commit()
+    logActivity('gate',s.index,result.right)
+    if(result.over)settle()
+    else commit()
     hud()
     scene?.burst(s.lane,result.right?'#6cf7ca':'#ff7862')
     for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>{
@@ -244,17 +309,14 @@ export function bindArcade(main,records,fleet,save,mission=0){
     find('#pickup').textContent=''
     panel.hidden=false
     panel.classList.toggle('miss',!result.right)
-    const bonus=result.fresh?missions[mission].badge+' earned · +20 XP':result.reward?'Sector cleared · +10 credits included':''
+    const bonus=result.fresh?missions[s.index].badge+' earned · +20 XP':result.reward?'Sector cleared · +10 credits included':''
     panel.innerHTML=`<strong>${result.right?'Correct · +'+result.points+' points · +'+result.credits+' credits':'Correct answer · '+s.options[s.correct]}</strong>
       <p>${s.why}</p>${bonus?'<b>'+bonus+'</b>':''}`
     find('#radar').textContent=result.over?'Out of lives':s.expired.length?s.expired.join(' + ')+' expired':s.combo?s.combo+' correct in a row':'Next gate ready'
-    find('#advance').textContent=result.over?'Results':'Next gate'
-    find('#advance').focus({preventScroll:true})
-    delay=5.5
+    delay=result.over?2.7:!result.right?3.45:bonus?2.3:Math.max(.95,1.85-(s.speed-1)*.55)
   }
-  function move(amount){
-    s.distance=Math.min(1,s.distance+amount)
-    s.travel=s.answers+s.distance
+  function move(dt){
+    advanceSpeed(s,dt)
     for(const item of s.items){
       if(item.done||s.distance+.00001<item.at)continue
       const event=takeItem(s,item)
@@ -267,17 +329,27 @@ export function bindArcade(main,records,fleet,save,mission=0){
     }
     if(s.distance>=1)resolve()
   }
-  function advance(){
-    if(s.mode==='feedback'){
-      if(s.last.over)finish()
-      else nextGate()
-    }else if(s.mode==='flying'){
-      const target=s.items.find(item=>!item.done)?.at||1
-      if(pace==='step')move(target-s.distance)
-      else boost=target
+  function cameraMotion(dt){
+    const target=s.camera==='cockpit'?1:0
+    const strength=s.reduced?1:1-Math.exp(-dt*10)
+    s.pov+=(target-s.pov)*strength
+    if(Math.abs(s.pov-target)<.002)s.pov=target
+    s.pass=Math.max(0,s.pass-dt/.72)
+    s.impact=Math.max(0,s.impact-dt/.46)
+    s.shieldHit=Math.max(0,s.shieldHit-dt/.65)
+    for(const k in s.fx){
+      const value=s.powers[k]?1:0
+      s.fx[k]+=strength*(value-s.fx[k])
+      if(Math.abs(value-s.fx[k])<.004)s.fx[k]=value
     }
+    if(s.reduced){s.ship=s.lane;s.turn=0;return}
+    // Critically damped position spring. Velocity drives a separate, slower bank.
+    const rate=16,offset=s.ship-s.lane,energy=Math.exp(-rate*dt)
+    const impulse=s.velocity+rate*offset
+    s.ship=s.lane+(offset+impulse*dt)*energy
+    s.velocity=(s.velocity-rate*impulse*dt)*energy
+    s.turn+=(Math.tanh(s.velocity*.21)-s.turn)*strength
   }
-
   function tick(dt){
     if(s.mode==='countdown'){
       delay-=dt
@@ -286,7 +358,6 @@ export function bindArcade(main,records,fleet,save,mission=0){
         s.started=true
         s.mode='flying'
         el.hidden=true
-        find('#advance').disabled=false
       }else{
         const n=String(Math.ceil(delay/.8))
         if(el.textContent!==n){
@@ -296,17 +367,15 @@ export function bindArcade(main,records,fleet,save,mission=0){
       }
     }else if(s.mode==='flying'){
       s.seconds+=dt
-      s.speed+=(targetSpeed(s)-s.speed)*(1-Math.exp(-dt*1.25))
-      if(pace!=='step')s.peak=Math.max(s.peak,rules[pace]/gateSeconds(s))
-      if(pace!=='step')move(boost>s.distance?Math.min(boost-s.distance,dt*1.25):dt/gateSeconds(s))
-    }else if(s.mode==='feedback'&&pace!=='step'&&(delay-=dt)<=0){
-      advance()
-      if(!active)return
+      move(dt)
+    }else if(s.mode==='feedback'&&(delay-=dt)<=0){
+      if(s.last.over){finish();return}
+      nextGate()
     }
-    s.ship+=(s.lane-s.ship)*(1-Math.exp(-dt*14))
+    cameraMotion(dt)
     const rate=find('#air-speed')
-    const paceText=pace==='step'?'Steps':(rules[pace]/gateSeconds(s)).toFixed(2)+'×'
-    if(rate.textContent!==paceText)rate.textContent=paceText
+    const speedText=s.kmh+' km/h'
+    if(rate.textContent!==speedText)rate.textContent=speedText
     if(t>=toastUntil&&find('#pickup').textContent)find('#pickup').textContent=''
     find('.air-distance i').style.transform='scaleX('+s.distance+')'
   }
@@ -335,9 +404,8 @@ export function bindArcade(main,records,fleet,save,mission=0){
     if(key==='a'||key==='arrowleft')steer(s.lane-1)
     else if(key==='d'||key==='arrowright')steer(s.lane+1)
     else if(/^[1-4]$/.test(key)&&Number(key)<=s.lanes)steer(Number(key)-1)
-    else if((key===' '||key==='enter'&&s.mode==='feedback')&&e.target!==find('#land')){
-      if(!e.repeat)advance()
-    }else return
+    else if(key==='c'){if(!e.repeat)switchView()}
+    else return
     e.preventDefault()
   }
   function scroll(){
@@ -347,26 +415,18 @@ export function bindArcade(main,records,fleet,save,mission=0){
     prevScroll=value
   }
   function onHide(){
-    if(active)commit()
+    if(active&&s.started){active=false;settle()}
   }
   const visibility=new IntersectionObserver(items=>seen=items[0].isIntersecting)
   visibility.observe(root)
-  const motion=new MutationObserver(()=>{
-    if(isReduced()){
-      pace='step'
-      if(screen==='menu')find('#speed').value=pace
-      if(active){
-        s.pace=pace
-        if(s.mode==='flying')find('#advance').textContent='Advance'
-      }
-    }
-    scroll()
-  })
+  const motion=new MutationObserver(scroll)
   motion.observe(document.documentElement,{attributes:true,attributeFilter:['class']})
   root.addEventListener('click',navigate)
   root.addEventListener('keydown',keys)
   window.addEventListener('scroll',scroll,{passive:true})
+  const restore=()=>{if(screen==='play'&&!active)show('end')}
   window.addEventListener('pagehide',onHide)
+  window.addEventListener('pageshow',restore)
   show('menu',false)
   frame=requestAnimationFrame(animate)
   return ()=>{
@@ -374,6 +434,7 @@ export function bindArcade(main,records,fleet,save,mission=0){
     visibility.disconnect()
     motion.disconnect()
     window.removeEventListener('pagehide',onHide)
+    window.removeEventListener('pageshow',restore)
     window.removeEventListener('scroll',scroll)
     cancelAnimationFrame(frame)
     scene?.destroy()

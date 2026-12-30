@@ -135,7 +135,7 @@ export function checkResult(m,i,done,newAward) {
 }
 export const gamePage=()=>'<h1 class="sr-only">Signal Run</h1><section class="air" aria-label="Signal Run flight game" tabindex="-1"></section>'
 export const labPage = tool=>banner('AI Lab','Test a classifier, build a prompt, evaluate evidence or explore a word prediction model.')+`<section class="wrap content lab-wrap">${renderLab(tool)}</section>`
-export function progressPage(done,records=readRecords(null)) {
+export function progressPage(done,records=readRecords(null),hasPilot=false) {
   const total=modules.filter(m=>completed(m,done)===m.lessons.length).length
   return banner('My progress','Track lesson checks and flight records. Earn up to 150 XP from lessons and 60 XP from Signal Run.')+`
     <div class="content wrap progress">
@@ -156,11 +156,11 @@ export function progressPage(done,records=readRecords(null)) {
           <span class="count">${n===5?'Earned':n*10+' / 50 XP'}</span>${icon('caret-right')}</a>`
       }).join('')}
       <div class="reset-row"><p>Progress is stored only in this browser on this device. Clearing site data will erase it.</p>
-        <button class="text-link" id="reset" ${done.size||hasActivity()||records.some(r=>r.best||r.gates)?'':'disabled'}>Reset progress</button>
+        <button class="text-link" id="reset" ${done.size||hasPilot||hasActivity()||records.some(r=>r.best||r.gates)?'':'disabled'}>Reset progress</button>
       </div>
       <dialog aria-labelledby="reset-title">
         <h2 id="reset-title">Reset progress?</h2>
-        <p>This will erase the activity calendar, lessons, XP, badges, flight records, credits and aircraft purchases from this browser. This can’t be undone.</p>
+        <p>This will erase the activity calendar, lessons, XP, badges, flight records, pilot profile, rank history, credits and aircraft purchases from this browser. This can’t be undone.</p>
         <form method="dialog" class="actions"><button class="btn light" autofocus>Cancel</button>
           <button value="reset" class="btn danger">Reset progress</button></form>
       </dialog>
@@ -181,7 +181,7 @@ export function referencesPage(){
         <article><h3>Project and authorship</h3>
         <p>The project follows the <a href="https://tsaweb.org/competitions/themes-and-problems?hspage=4&mspage=1">TSA high school Webmaster theme</a> and the <a href="https://www.pca-tsa.org/HS/HS%20-%20Webmaster.pdf">2027–2028 event guide and rating form</a>. The supplied screenshots of Swarm inspired the composition and color palette. All site graphics are rendered independently of those screenshots.</p>
         <p>OpenAI Codex generated the implementation, game, activities, explanations and practice questions with direction from the project requester. The airplane dataset, library log, prompts and classroom cases are invented teaching examples. The lab runs locally and does not contact an AI service.</p></article>
-        <article><h3>Software and graphics</h3><p>HTML, CSS and JavaScript modules use Canvas 2D for the particle field, rotating mesh, original aircraft and flight environment and classifier plot. Browser storage keeps progress and motion preferences. A Node.js preview server supports GitHub Codespaces. No website builder, CMS or front-end framework is used.</p>
+        <article><h3>Software and graphics</h3><p>HTML, CSS and JavaScript modules use Canvas 2D for the particle field, rotating mesh, original aircraft and flight environment and classifier plot. The aircraft renderer uses WebGL 2 when available and a Canvas fallback. Browser storage keeps progress, pilot profiles, rankings and motion preferences. Opponents on the leaderboard are fictional. A Node.js preview server supports GitHub Codespaces. No website builder, CMS or front-end framework is used.</p>
         <p><a href="https://github.com/vercel/geist-font">Geist</a> by the Geist Project Authors · <a href="assets/OFL.txt">SIL Open Font License 1.1</a>.</p>
         <p><a href="https://github.com/phosphor-icons/core">Phosphor Icons</a>, including the intersecting circles mark · <a href="assets/PHOSPHOR.txt">MIT license</a>.</p></article>
       </div></section>

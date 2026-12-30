@@ -1,6 +1,7 @@
 import { modules, loadProgress, lessonKey } from './course.js'
 import { bindLab } from './lab.js'
 import { mountMotion } from './motion.js'
+import { readRanking } from './ranking.js'
 import { bindArcade } from './arcade.js'
 import { readRecords, garageKey, readFleet } from './fleet.js'
 import { bindStudy, bindDrawer, openGlossary } from './study.js'
@@ -16,11 +17,14 @@ document.querySelector('footer').innerHTML=footer
 bindDrawer(document.querySelector('footer'))
 const key='synapse.lessons.v1'
 const storageError=()=>{document.querySelector('#storage-note').textContent='Browser storage is unavailable. Changes will only last until you reload.'}
+const rankKey='synapse.ranking.v1'
+let rank=readRanking(null)
 const gameKey='synapse.flights.v1'
 let done=new Set(), records=readRecords(null), fleet=readFleet(null), unmountGame
 try {
   done=loadProgress(localStorage.getItem(key))
   records=readRecords(localStorage.getItem(gameKey))
+  rank=readRanking(localStorage.getItem(rankKey))
   fleet=readFleet(localStorage.getItem(garageKey))
   localStorage.setItem(key,JSON.stringify([...done]))
 } catch {storageError()}
@@ -31,6 +35,7 @@ function saveGame(){
   try{
     localStorage.setItem(gameKey,JSON.stringify(records))
     localStorage.setItem(garageKey,JSON.stringify(fleet))
+    localStorage.setItem(rankKey,JSON.stringify(rank))
   }catch{storageError()}
 }
 function bindLesson(m,i){
@@ -103,7 +108,7 @@ function bindProgress(){
   main.querySelector('#reset').onclick=()=>modal.showModal()
   modal.onclose=()=>{
     if(modal.returnValue==='reset'){
-      done.clear();records=readRecords(null);fleet=readFleet(null);resetActivity();save();saveGame();render()
+      done.clear();records=readRecords(null);fleet=readFleet(null);rank=readRanking(null);resetActivity();save();saveGame();render()
     }
   }
 }
@@ -168,7 +173,7 @@ function render(first=false) {
     case 'game':
       if(parts[1]===undefined||/^[123]$/.test(parts[1])){
         view=gamePage()
-        bind=()=>{unmountGame=bindArcade(main,records,fleet,saveGame,Number(parts[1]||1)-1)}
+        bind=()=>{unmountGame=bindArcade(main,records,fleet,rank,saveGame)}
       }
       break
     case 'glossary':
@@ -177,7 +182,7 @@ function render(first=false) {
       view=catalog(done)
       bind=()=>{bindCatalog(main);bindHeatmap(main,done);openGlossary()}
       break
-    case 'progress':view=progressPage(done,records);bind=bindProgress;break
+    case 'progress':view=progressPage(done,records,!!rank.profile||fleet.games>0);bind=bindProgress;break
     case 'references':view=referencesPage();bind=bindReferences;break
   }
   topbar.classList.remove('open')
@@ -196,10 +201,12 @@ window.addEventListener('storage',e=>{
   if(e.key===key||e.key===null)done=loadProgress(e.newValue)
   else if(e.key===gameKey){
     records.splice(0,records.length,...readRecords(e.newValue))
+  }else if(e.key===rankKey){
+    Object.assign(rank,readRanking(e.newValue))
   }else if(e.key===garageKey){
     Object.assign(fleet,readFleet(e.newValue))
   }else if(e.key!=='synapse.activity.v1')return
-  if(e.key===null){records=readRecords(null);fleet=readFleet(null)}
+  if(e.key===null){records=readRecords(null);fleet=readFleet(null);rank=readRanking(null)}
   if(['home','progress','modules'].includes(main.dataset.page))render(true)
 })
 window.addEventListener('hashchange',()=>render())

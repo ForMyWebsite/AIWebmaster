@@ -1,10 +1,8 @@
 import {missions,airframes,loadout,abilities,earnedTitles} from './fleet.js'
 
-// The timer runs only during active flight. Reading feedback never consumes flight time.
-export const rules={
-  fourthLane:250,cruise:13,sprint:9.8,minSeconds:6.75,
-  perGate:.043,perPoint:.00016,maxSpeed:1.84,sectorLength:4,missLimit:3
-}
+// Each gate covers one virtual kilometre. The first gates accelerate most visibly.
+export const rules={fourthLane:250,baseSeconds:8.4,maxSpeed:2.55,speedRamp:14,sectorLength:4,missLimit:3}
+
 function shuffled(values,random){
   const list=[...values]
   for(let i=list.length-1;i>0;i--){
@@ -13,23 +11,50 @@ function shuffled(values,random){
   }
   return list
 }
-export function newRun(fleet,index,pace,random=Math.random){
+
+// Each group of three covers all three topics. Applied cases follow the introduction.
+function flightDeck(random,repeat){
+  const pools=missions.map(m=>repeat?shuffled(m.rounds,random):[
+    ...shuffled(m.rounds.slice(0,6),random),
+    ...shuffled(m.rounds.slice(6,18),random),
+    ...shuffled(m.rounds.slice(18),random)
+  ])
+  const deck=[]
+  for(let i=0;i<pools[0].length;i++){
+    const order=shuffled(missions.map((_,index)=>index),random)
+    if(order[0]===deck.at(-1)?.index)order.reverse()
+    for(const index of order)deck.push({index,round:pools[index][i]})
+  }
+  return deck
+}
+
+export function newRun(fleet,type='free',random=Math.random){
   return {
-    ...loadout(fleet),index,pace,random,deck:[],missed:[],initialTitles:earnedTitles(fleet).map(t=>t[2]),
-    mode:'countdown',score:0,credits:0,answers:0,hits:0,combo:0,sectorHits:0,shields:0,
+    ...loadout(fleet),type,random,index:0,deck:[],missed:[],initialTitles:earnedTitles(fleet).map(t=>t[2]),
+    lives:type==='ranked'?rules.missLimit:null,won:[],sectors:fleet.sectors.map(group=>group.slice()),
+    topics:missions.map(()=>({answered:0,correct:0,points:0})),
+    mode:'countdown',score:0,credits:0,answers:0,hits:0,combo:0,shields:0,
     distance:0,travel:0,seconds:0,speed:1,peak:0,lanes:3,lane:1,ship:1,items:[],powers:{},disabled:-1,
-    correct:-1,started:false,bonusXP:0,boxes:0,crystals:0,perfect:0,longest:0,milestone:0
+    correct:-1,started:false,boxes:0,crystals:0,perfect:0,longest:0,milestone:0,
+    camera:fleet.camera,pov:Number(fleet.camera==='cockpit'),turn:0,velocity:0,spin:0,
+    fx:{shield:0,magnet:0,double:0,assist:0,slow:0},impact:0,shieldHit:0,pass:0,
+    kmh:Math.round(3600/rules.baseSeconds),slowdown:1
   }
 }
 
 export function startRound(s){
-  const mission=missions[s.index],random=s.random
-  if(s.answers%rules.sectorLength===0)s.sectorHits=0
+  const random=s.random
   if(!s.deck.length){
-    s.deck=shuffled(mission.rounds,random)
-    if(s.deck.at(-1)[0]===s.question)s.deck.reverse()
+    s.deck=flightDeck(random,!!s.answers)
+    if(s.deck[0].round[0]===s.question){
+      const other=s.deck.findIndex((q,i)=>i>0&&q.index===s.deck[0].index)
+      ;[s.deck[0],s.deck[other]]=[s.deck[other],s.deck[0]]
+    }
   }
-  const [question,options,answer,why,lesson]=s.deck.pop()
+  const {index,round}=s.deck.shift()
+  s.index=index
+  const mission=missions[index]
+  const [question,options,answer,why,lesson]=round
   s.question=question
   s.why=why
   s.lesson=mission.route.split('/')[0]+'/'+lesson
@@ -43,9 +68,10 @@ export function startRound(s){
   const incorrect=shuffled(options.filter((_,i)=>i!==answer),random).slice(0,s.lanes-1)
   s.options=shuffled([options[answer],...incorrect],random)
   s.correct=s.options.indexOf(options[answer])
-  const pattern=s.answers>=6?['box','crystal','hazard','crystal','hazard']:['box','crystal','hazard','crystal']
+  const pattern=s.answers>=15?['box','crystal','hazard','crystal','hazard']:
+    s.answers>=6?['box','crystal','hazard','crystal']:['box','hazard','crystal']
   s.items=pattern.map((type,i)=>({
-    type,lane:Math.floor(random()*s.lanes),at:.13+i*.51/(pattern.length-1),done:false
+    type,lane:Math.floor(random()*s.lanes),at:.15+i*.51/(pattern.length-1),done:false
   }))
   if(s.upgraded&&s.answers%3===0)applyPower(s,airframes.find(f=>f.id===s.craft).power)
 }
@@ -59,13 +85,24 @@ export function applyPower(s,key){
   }
 }
 export function targetSpeed(s){
-  return Math.min(rules.maxSpeed,1+rules.perGate*(s.answers+s.distance)+rules.perPoint*s.score)
+  return 1+(rules.maxSpeed-1)*(1-Math.exp(-(s.answers+s.distance)/rules.speedRamp))
 }
 export function gateSeconds(s){
-  const base=Math.max(rules.minSeconds,rules[s.pace]/s.speed)
-  return s.powers.slow?base/.7:base
+  return rules.baseSeconds/(s.speed*s.slowdown)
 }
+
+export function advanceSpeed(s,dt){
+  s.speed=targetSpeed(s)
+  s.slowdown+=((s.powers.slow ? .7 : 1)-s.slowdown)*(1-Math.exp(-dt*7))
+  s.peak=Math.max(s.peak,s.speed*s.slowdown)
+  s.kmh=Math.round(3600/gateSeconds(s))
+  s.distance=Math.min(1,s.distance+dt/gateSeconds(s))
+  s.travel=s.answers+s.distance
+}
+
 function addPoints(s,points){
+  const topic=s.topics[s.index]
+  topic.points=Math.max(0,topic.points+points)
   s.score=Math.max(0,s.score+points)
   const tier=Math.floor(s.score/500)
   if(tier>s.milestone){
@@ -84,7 +121,7 @@ export function takeItem(s,item){
     return ['+20 points · +2 credits','#65faff']
   }
   if(item.type==='box'){
-    const powers=Object.keys(abilities).filter(key=>!s.powers[key]&&(s.pace!=='step'||key!=='slow'))
+    const powers=Object.keys(abilities).filter(key=>!s.powers[key])
     const key=powers[Math.floor(s.random()*powers.length)]
     applyPower(s,key)
     s.boxes++
@@ -93,8 +130,10 @@ export function takeItem(s,item){
   if(s.powers.shield){
     delete s.powers.shield
     s.shields++
+    s.shieldHit=1
     return ['Shield absorbed the hit','#49faff']
   }
+  s.impact=1
   addPoints(s,-25)
   return ['Hazard · −25 points','#ff647b']
 }
@@ -106,29 +145,35 @@ export function scoreGate(s,records){
   s.answers++
   if(right){
     s.hits++
-    s.sectorHits++
     s.combo++
     s.longest=Math.max(s.longest,s.combo)
     s.credits+=8+(s.combo>1?2:0)
     addPoints(s,(100+Math.min(5,s.combo-1)*10)*(s.powers.double?2:1))
   }else{
+    if(s.type==='ranked')s.lives--
     s.combo=0
     s.missed.push({question:s.question,answer:s.options[s.correct],why:s.why,lesson:s.lesson})
   }
-  const rec=records[s.index]
-  const checkpoint=s.answers%rules.sectorLength===0
-  const reward=checkpoint&&s.sectorHits>=3
+  const rec=records[s.index],group=s.sectors[s.index],topic=s.topics[s.index]
+  topic.answered++
+  if(right)topic.correct++
+  group.push(right)
+  const checkpoint=group.length===rules.sectorLength
+  const count=group.filter(Boolean).length
+  const reward=checkpoint&&count>=3
   const fresh=reward&&rec.gates<3
   if(checkpoint){
-    if(s.sectorHits===4)s.perfect++
+    if(count===rules.sectorLength)s.perfect++
     if(reward)s.credits+=10
-    rec.gates=Math.max(rec.gates,s.sectorHits)
+    rec.gates=Math.max(rec.gates,count)
+    group.length=0
   }
-  rec.best=Math.max(rec.best,s.score)
-  if(fresh)s.bonusXP=20
+  rec.best=Math.max(rec.best,topic.points)
+  if(fresh)s.won.push(missions[s.index].badge)
   s.expired=Object.keys(s.powers).map(k=>abilities[k].name)
   s.powers={}
-  s.last={right,points:s.score-before,credits:s.credits-prior,fresh,checkpoint,reward,over:s.answers-s.hits>=rules.missLimit}
+  s.pass=1
+  s.last={right,points:s.score-before,credits:s.credits-prior,fresh,checkpoint,reward,over:s.lives===0}
   s.mode='feedback'
   return s.last
 }
@@ -148,8 +193,12 @@ export function bankRun(fleet,s){
   fleet.peak=Math.max(fleet.peak,Math.round(s.peak*100))
   fleet.meters=Math.max(fleet.meters,Math.round(s.travel*1000))
   fleet.streak=Math.max(fleet.streak,s.longest)
-  fleet.performance[s.index].answered+=delta('answers')
-  fleet.performance[s.index].correct+=delta('hits')
-  s.saved={ms:Math.round(s.seconds*1000)}
-  for(const key of ['credits','boxes','crystals','perfect','hits','answers'])s.saved[key]=s[key]
+  fleet.best=Math.max(fleet.best,s.score)
+  fleet.sectors=s.sectors.map(group=>group.slice())
+  s.topics.forEach((topic,i)=>{
+    fleet.performance[i].answered+=topic.answered-(old.topics?.[i].answered||0)
+    fleet.performance[i].correct+=topic.correct-(old.topics?.[i].correct||0)
+  })
+  s.saved={ms:Math.round(s.seconds*1000),topics:s.topics.map(row=>({...row}))}
+  for(const key of ['credits','boxes','crystals','perfect'])s.saved[key]=s[key]
 }

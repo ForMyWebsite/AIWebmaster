@@ -89,8 +89,8 @@ export function dashboard(done,records){
   return `${lessonMap(done)}
   <div class="results">
     <h2>Flight records</h2>
-    <p>Clear at least three gates in a four-question sector to earn 20 XP and the mission badge.</p>
-    ${missions.map((m,i)=>`<a class="module-row ${records[i].gates>=3?'won':''}" href="#/game/${i+1}">${icon(records[i].gates>=3?'seal-check':'medal')}
+    <p>Flights mix all three topics. For each topic, get three of four answers right to earn 20 XP and a badge. Your answers carry over between flights.</p>
+    ${missions.map((m,i)=>`<a class="module-row ${records[i].gates>=3?'won':''}" href="#/game">${icon(records[i].gates>=3?'seal-check':'medal')}
        <div><h3>${m.badge}</h3><p>${m.name} · ${records[i].gates}/4 gates</p></div>
        <span class="count">Best · ${records[i].best} pts</span>${icon('caret-right')}</a>`).join('')}
   </div>`
@@ -106,7 +106,7 @@ function boardTopic(index,done){
     }).join('')}</div>
     <div class="board-links">
       <a class="text-link" href="#/lab/${m.tool}">${icon('flask')}${m.link}</a>
-      <a class="text-link" href="#/game/${index+1}">${icon('play-fill')}Fly ${missions[index].name}</a>
+      <a class="text-link" href="#/game">${icon('play-fill')}Play Signal Run</a>
     </div>`
 }
 export function bindBoard(root,done){

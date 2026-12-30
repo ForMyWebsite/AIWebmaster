@@ -1,3 +1,5 @@
+import {extendedRounds} from './rounds.js'
+
 export const missions=[
   {name:'Pattern patrol',badge:'Data pilot',route:'foundations/1',rounds:[
     ['A system sorts photos into “tree” or “insect.” What is its task?', ['Translation','Classification','Generation','Clustering'],1,'Classification assigns one of a set of labels.',1],
@@ -33,6 +35,8 @@ export const missions=[
     ['What can a high AI detector score prove by itself?', ['Who wrote it','Nothing certain','A copied quote','Cheating'],1,'Detector scores can be wrong. Ask about drafts and the writing process.',5]
   ]}
 ]
+missions.forEach((m,i)=>m.rounds.push(...extendedRounds[i]))
+
 export function readRecords(raw){
   let records
   try{records=JSON.parse(raw)}catch{}
@@ -49,7 +53,11 @@ export const airframes=[
   {id:'vector',name:'Vector',price:0,power:'shield',style:'Twin-engine interceptor',tuning:35},
   {id:'prism',name:'Prism',price:65,power:'assist',style:'Reconnaissance wing',tuning:45},
   {id:'falcon',name:'Falcon',price:90,power:'double',style:'Swept-wing racer',tuning:55},
-  {id:'nova',name:'Nova',price:110,power:'magnet',style:'Long-range collector',tuning:60}
+  {id:'nova',name:'Nova',price:110,power:'magnet',style:'Long-range collector',tuning:60},
+  {id:'kestrel',name:'Kestrel',price:140,power:'slow',style:'Air superiority fighter',tuning:60},
+  {id:'wraith',name:'Wraith',price:175,power:'assist',style:'Stealth delta',tuning:65},
+  {id:'atlas',name:'Atlas',price:200,power:'shield',style:'Armored spacecraft',tuning:70},
+  {id:'solstice',name:'Solstice',price:240,power:'magnet',style:'Deep-space explorer',tuning:80}
 ]
 export const abilities={
   shield:{name:'Shield',desc:'A force field blocks one hazard through this gate.'},
@@ -78,8 +86,12 @@ const natural=value=>Number.isSafeInteger(value)&&value>=0?value:0
 export function readFleet(json){
   let data
   try{data=JSON.parse(json)}catch{}
-  const stats={}
-  for(const field of ['credits','earned','games','streak','meters','time','peak','boxes','crystals','perfect']){
+  const stats={camera:data?.camera==='cockpit'?'cockpit':'chase'}
+  stats.sectors=missions.map((_,i)=>{
+    const row=data?.sectors?.[i]
+    return Array.isArray(row)&&row.length<4&&row.every(x=>typeof x==='boolean')?row.slice():[]
+  })
+  for(const field of ['best','credits','earned','games','streak','meters','time','peak','boxes','crystals','perfect']){
     stats[field]=natural(data?.[field])
   }
   stats.performance=missions.map((_,i)=>{
@@ -116,7 +128,8 @@ export function earnedTitles(fleet){
     ['Crystal wing','Collect 25 crystals',fleet.crystals>=25],
     ['On a roll','Get six answers right in a row',fleet.streak>=6],
     ['Test pilot','Upgrade an aircraft',fleet.owned.upgrade.length>0],
-    ['Full fleet','Unlock all four aircraft',fleet.owned.craft.length===airframes.length]
+    ['Full fleet','Unlock the original four aircraft',airframes.slice(0,4).every(c=>fleet.owned.craft.includes(c.id))],
+    ['Flight museum','Unlock all eight aircraft',fleet.owned.craft.length===airframes.length]
   ]
 }
 export function loadout(fleet){

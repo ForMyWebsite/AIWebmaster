@@ -1,7 +1,7 @@
 import {icon} from './icons.js'
 import {modules,completed,lessonKey} from './course.js'
 import {labTokenCounts} from './lab.js'
-import {missions} from './arcade.js'
+import {missions} from './fleet.js'
 import {showcase,bindShowcase} from './showcase.js'
 
 const demos=[
@@ -47,7 +47,7 @@ export function homeSections(done) {
     <canvas aria-hidden="true" data-field="planet"></canvas>
     <div class="wrap">
       <span class="eyebrow">Signal Run</span><h2>Ready to take the controls?</h2>
-      <p>Steer through four gates, collect signals and earn a flight badge.</p>
+      <p>Fly through the correct answers, collect credits and upgrade your aircraft.</p>
       <div class="actions"><a class="btn blue" href="#/game">${icon('play-fill')}Play Signal Run</a><a class="btn light" href="#/progress">${icon('chart-bar')}My progress</a></div>
     </div>
   </section>`
@@ -89,7 +89,7 @@ export function dashboard(done,records){
   return `${lessonMap(done)}
   <div class="results">
     <h2>Flight records</h2>
-    <p>Clear three gates in a flight to earn 20 XP and the mission badge.</p>
+    <p>Clear at least three gates in a four-question sector to earn 20 XP and the mission badge.</p>
     ${missions.map((m,i)=>`<a class="module-row ${records[i].gates>=3?'won':''}" href="#/game/${i+1}">${icon(records[i].gates>=3?'seal-check':'medal')}
        <div><h3>${m.badge}</h3><p>${m.name} · ${records[i].gates}/4 gates</p></div>
        <span class="count">Best · ${records[i].best} pts</span>${icon('caret-right')}</a>`).join('')}

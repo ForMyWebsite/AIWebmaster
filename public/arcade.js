@@ -1,264 +1,370 @@
 import {flightRenderer} from './flight.js'
+import {missions,abilities,fleetGoods,loadout,purchase,equip} from './fleet.js'
+import {newRun,startRound,targetSpeed,gateSeconds,takeItem,scoreGate,bankRun,rules} from './run.js'
+import {arcadePage,missionDetail,vehicleBay,statistics,howToFly,reportView,formatPoints,money} from './hangar.js'
+import {logActivity} from './activity.js'
 import {icon} from './icons.js'
 
-export const missions=[
-  {name:'Pattern patrol',badge:'Data pilot',route:'foundations/1',rounds:[
-    ['A system sorts photos into “tree” or “insect.” What is its task?', ['Translation','Classification','Generation'],1,'Classification assigns one of a set of labels.'],
-    ['Which plane measurement can be used as a feature?', ['Wingspan','Glider label','Quiz score'],0,'A measured input like wingspan can help predict a label.'],
-    ['Which examples give a fair test of a trained model?', ['Training set','Easy cases only','Unseen data'],2,'Set aside new examples with known answers to check how well a model generalizes.'],
-    ['What does a text generator predict at each step?', ['Page number','Next token','A verified fact'],1,'A token can be a word, punctuation or part of a word. Likely text can still be wrong.'],
-    ['Three neighbors are labeled dart, glider, dart. Which label wins?', ['Glider','Tie','Dart'],2,'Two votes out of three go to dart. This is a majority vote.'],
-    ['A filter flags a legitimate email as spam. What happened?', ['False positive','Correct rejection','False negative'],0,'Spam is the positive class. The filter raised a false alarm.']
-  ]},
-  {name:'Prompt pursuit',badge:'Prompt pilot',route:'tools/2',rounds:[
-    ['Which request gives a clear study task?', ['Help please','Do biology','Quiz me on cells'],2,'Naming a topic and an action makes a prompt more specific.'],
-    ['An explanation is too advanced. What context would help?', ['Grade level','More emojis','A home address'],0,'Grade level helps set the vocabulary without sharing identifying details.'],
-    ['A chatbot gives a book quote. Where should you check it?', ['The chatbot','The book','A class poll'],1,'Open the original edition and read the passage in context.'],
-    ['You want practice before feedback. Which instruction fits?', ['Wait for my try','Tell me now','Write my draft'],0,'Ask for one question at a time and give your own answer first.'],
-    ['What can demonstrate the output format you want?', ['A longer task','A sample reply','A secret key'],1,'A short example illustrates the structure you expect.'],
-    ['A log lists 20 library visits. What does that establish?', ['20 students','Higher grades','20 visits'],2,'Counting visits cannot tell you how many people visited more than once.']
-  ]},
-  {name:'Trust circuit',badge:'Integrity pilot',route:'ethics/1',rounds:[
-    ['A speech model has only heard one accent. What should you test?', ['More accents','Only that voice','Faster audio'],0,'Measure performance across speakers the model will encounter.'],
-    ['Which data can you safely use for a sample school report?', ['Real grades','Private chats','Fictional records'],2,'Use invented examples to avoid exposing anyone’s personal information.'],
-    ['The assignment’s AI rules are unclear. What comes first?', ['Guess','Ask the teacher','Hide AI use'],1,'Check the specific assignment’s rules before using a tool.'],
-    ['A surprising clip looks real. What should you do before sharing?', ['Count likes','Trust the image','Check its origin'],2,'Trace the original recording and compare independent accounts.'],
-    ['An automated decision affects a student. What safeguard matters?', ['Human review','A larger screen','Fewer appeals'],0,'Someone who can examine and correct an error should review important decisions.'],
-    ['A teacher permits brainstorming. Who should write your argument?', ['A chatbot','You','A classmate'],1,'Keep authorship yours and disclose any approved help as required.']
-  ]}
-]
-export function readRecords(raw){
-  let records
-  try{records=JSON.parse(raw)}catch{}
-  return missions.map((_,i)=>{
-    const r=records?.[i]
-    return {best:Number.isInteger(r?.best)&&r.best>=0&&r.best<1000?r.best:0,
-      gates:Number.isInteger(r?.gates)&&r.gates>=0&&r.gates<=4?r.gates:0}
-  })
-}
-export const gameBadges=records=>records.filter(r=>r.gates>=3).length
-export const gameXP=records=>gameBadges(records)*20
-const laneNames=['Left','Center','Right']
-export function arcadePage(records){
-  return `<div class="wrap content arcade">
-    <div class="flight-picker">
-      <label>Mission<select id="mission">${missions.map((m,i)=>`<option value="${i}">${m.name}</option>`).join('')}</select></label>
-      <label>Flight speed<select id="speed"><option value="12">Cruise · 12 seconds</option><option value="7">Sprint · 7 seconds</option><option value="0">Step by step · untimed</option></select></label>
-      <p class="flight-best"></p>
+function cockpit(){
+  return `<div class="air-flight" tabindex="-1">
+    <div class="air-hud">
+      <span id="air-gate"></span><span id="air-speed"></span>
+      <span id="air-life"></span><b id="air-score"></b><span id="air-coins"></span>
+      <button id="land">Land</button>
     </div>
-    <section class="flight" tabindex="-1" aria-label="Signal Run game">
-      <div class="flight-hud"><span id="gate"></span><span id="combo"></span><strong id="points"></strong></div>
-      <h2 id="task" aria-live="polite">Pick a mission and take the controls.</h2>
-      <div class="track">
-        <canvas role="img" aria-label="Three flight lanes with cyan diamonds to collect and red triangles to avoid. The next object is described below."></canvas>
-        <div class="distance"><i></i></div>
+    <div class="air-task"><h2 id="task" aria-live="polite"></h2>
+      <div class="air-powers" role="status"></div>
+    </div>
+    <div class="air-track">
+      <canvas aria-hidden="true"></canvas>
+      <div class="air-answers" role="group" aria-label="Answer gates"></div>
+      <div id="pickup" role="status"></div><div id="countdown" aria-live="assertive" hidden></div>
+      <div class="air-feedback" hidden aria-live="polite"></div>
+    </div>
+    <div class="air-distance"><i></i></div>
+    <div class="air-controls">
+      <div class="air-guidance"><span id="radar" role="status"></span>
+        <small>Tap a gate or use A / D, arrows or number keys. Space to advance.</small>
       </div>
-      <div id="radar" role="status"></div>
-      <div class="lanes">${laneNames.map((name,i)=>`<button type="button" data-lane="${i}"><kbd>${i+1}</kbd><span>${name}</span></button>`).join('')}</div>
-      <div class="flight-result" aria-live="polite"></div>
-      <div class="flight-actions"><button type="button" class="btn blue" id="launch">Start flight</button>
-        <span id="control-hint">Steer with A / D, arrow keys or the three lane buttons.</span>
-        <button type="button" id="abort" hidden>End run</button>
-      </div>
-    </section>
-    <div class="flight-help"><div><h2>How to fly</h2><p>Tap a lane or press 1, 2 or 3 to change lanes. You can also use the arrow keys or A and D. Line up with a cyan diamond to collect it. Avoid red triangles. Finish in the lane with the correct answer.</p>
-      <p>Use Space to boost to the next object or gate. Choose step-by-step mode to move only when you’re ready. Press Enter after feedback to continue.</p></div>
-      <div><h2>Earn a flight badge</h2><p>A correct gate is worth 100 points, a diamond adds 20 and a triangle costs 25. Each consecutive correct gate adds a 10-point streak bonus over the previous one.</p>
-      <p>Clear at least three of four gates for a badge and 20 XP per mission. Replays can improve your best score.</p></div></div>
-    <div class="flight-records">${missions.map((m,i)=>`<button data-mission="${i}" class="module-row">${icon(records[i].gates>=3?'seal-check':'medal')}<span>${m.name}<small>${m.badge} · ${records[i].gates}/4 gates</small></span>${icon('caret-right')}</button>`).join('')}</div>
+      <div id="air-lanes" role="group" aria-label="Steer by number"></div>
+      <button class="btn blue" id="advance"></button>
+    </div>
   </div>`
 }
-export function bindArcade(root,records,saveRecord){
-  const section=root.querySelector('.flight')
-  const find=selector=>root.querySelector(selector)
-  const scene=flightRenderer(find('.track canvas'))
-  const speed=find('#speed'), mission=find('#mission'),launch=find('#launch'),abort=find('#abort')
-  const buttons=[...section.querySelectorAll('[data-lane]')]
-  let reduced=document.documentElement.classList.contains('still')
-  let timedSpeed=speed.value
-  if(reduced)speed.value='0'
-  const preference=new MutationObserver(()=>{
-    const next=document.documentElement.classList.contains('still')
-    if(next===reduced)return
-    reduced=next
-    if(reduced){
-      timedSpeed=speed.value
-      speed.value='0'
-      boost=0
-      s.ship=s.lane
-    }else if(s.mode!=='flying'&&s.mode!=='feedback')speed.value=timedSpeed
-    configure(s.mode)
-  })
-  preference.observe(document.documentElement,{attributes:true,attributeFilter:['class']})
-  const s={lane:1,ship:1,mode:'ready',distance:0,items:[],correct:0}
-  let q,deck,round=0,points=0,gates=0,combo=0,runningTime=0,last=0,frame,visible=false,boost=0,record
-  const observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting})
-  observer.observe(section)
-  function drawHUD(){
-    find('#gate').textContent='Gate '+round+' / 4'
-    find('#combo').textContent=combo>=2?combo+' in a row':gates+' correct'
-    find('#points').textContent=points+' points'
-    find('.flight-best').textContent='Best '+records[mission.value].best+' pts · '+records[mission.value].gates+'/4 gates'
+export function bindArcade(main,records,fleet,save,mission=0){
+  const root=main.querySelector('.air')
+  const find=sel=>root.querySelector(sel)
+  const isReduced=()=>document.documentElement.classList.contains('still')
+  let pace=isReduced()?'step':'cruise'
+  let screen,scene,look,category='craft',s,seen=true
+  let lastTime=0,t=0,frame,delay=0,boost=0,toastUntil=0,prevScroll=0
+  let gates=[],laneBtns=[],active=false
+  function renderScene(){
+    scene?.destroy()
+    const canvas=find('canvas')
+    scene=canvas?flightRenderer(canvas):null
   }
-  function steer(lane) {
-    if(s.mode==='feedback'||s.mode==='end')return
-    s.lane=Math.min(2,Math.max(0,lane))
-    if(reduced||!Number(speed.value))s.ship=s.lane
-    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===s.lane))
+  function present(html,focus='h2',reset=true){
+    root.innerHTML=html
+    renderScene()
+    if(reset){
+      window.scrollTo({top:0,behavior:'instant'})
+      prevScroll=0
+    }
+    find(focus)?.focus({preventScroll:true})
   }
-  function configure(mode){
-    s.mode=mode
-    const live=mode==='flying',active=live||mode==='feedback'
-    speed.disabled=mission.disabled=active
-    root.querySelectorAll('[data-mission]').forEach(b=>b.disabled=active)
-    abort.hidden=!active
-    buttons.forEach(b=>b.disabled=mode==='feedback'||mode==='end')
-    launch.textContent=live?(Number(speed.value)?'Boost':'Advance'):mode==='feedback'?'Next gate':mode==='end'?'Fly again':'Start flight'
-    find('#control-hint').textContent=live?'Move with A / D, ← / → or 1–3. Space to advance.':mode==='feedback'?'Press Enter for the next gate.':'Steer with A / D, arrow keys or the three lane buttons.'
-    drawHUD()
+  function show(view,reset=true,focus){
+    screen=view
+    root.dataset.view=view
+    gates=[];laneBtns=[]
+    if(view==='menu'){
+      look=loadout(fleet)
+      s={...look,mode:'menu',lane:1,ship:1,lanes:3,powers:{},items:[]}
+      present(arcadePage(records,fleet,mission,pace),reset?'#launch':'h2',reset)
+      find('#mission').onchange=e=>{
+        mission=Number(e.target.value)
+        find('.air-record').innerHTML=missionDetail(records,mission)
+      }
+      find('#speed').onchange=e=>pace=e.target.value
+      find('#launch').onclick=start
+    }else if(view==='garage'||view==='shop'){
+      if(reset){look=loadout(fleet);category='craft'}
+      bay(focus,reset)
+    }else if(view==='play')start()
+    else if(view==='stats')present(statistics(fleet,records))
+    else if(view==='help')present(howToFly(fleet))
+    else if(view==='end')present(reportView(fleet,s,records))
   }
-  const report=()=> {
+  function bay(focus,reset=false){
+    const shop=screen==='shop',type=category,id=type==='upgrade'?look.craft:look[type]
+    const part=fleetGoods[type].find(item=>item.id===id)
+    s={...look,mode:'preview',powers:{},lane:1,ship:1,lanes:3,items:[],upgraded:fleet.owned.upgrade.includes(look.craft)||type==='upgrade'}
+    present(vehicleBay(fleet,shop,look,type),focus,reset)
+    const announce=msg=>find('.bay-announcement').textContent=msg
+    const itemSelector='[data-item="'+id+'"]'
+    find('#fit').onclick=()=>{
+      if(type==='upgrade'&&!fleet.owned.craft.includes(id)){
+        category='craft';bay(itemSelector);return
+      }
+      if(fleet.owned[type].includes(id)){
+        if(equip(fleet,type,id)){
+          save();bay(itemSelector);announce(part.name+' equipped.')
+        }
+      }else if(!shop)show('shop',false,itemSelector)
+      else{
+        const dialog=find('dialog')
+        dialog.onclose=()=>{
+          if(dialog.returnValue!=='buy')return
+          dialog.returnValue=''
+          if(!purchase(fleet,type,id)){
+            bay(itemSelector);announce('Purchase unavailable. Check your credits and aircraft.');return
+          }
+          if(type!=='upgrade')equip(fleet,type,id)
+          save();bay(itemSelector)
+          find('.bay-model').classList.add('fitted')
+          announce(part.name+(type==='upgrade'?' installed.':' purchased and equipped.'))
+        }
+        dialog.showModal()
+      }
+    }
+  }
+  function navigate(e){
+    const btn=e.target.closest('button')
+    if(!btn||!root.contains(btn))return
+    if(btn.dataset.view){
+      const switching=['shop','garage'].includes(screen)&&['shop','garage'].includes(btn.dataset.view)
+      show(btn.dataset.view,!switching)
+      if(switching)window.scrollTo(0,0)
+    }else if(btn.dataset.part){
+      category=btn.dataset.part
+      look=loadout(fleet)
+      bay('[data-part="'+category+'"]')
+    }else if(btn.dataset.item){
+      look[category==='upgrade'?'craft':category]=btn.dataset.item
+      bay('[data-item="'+btn.dataset.item+'"]')
+    }
+  }
+  function commit(){
+    if(!s.started)return
+    bankRun(fleet,s)
+    save()
+  }
+  function start(){
+    active=true
+    screen='play'
+    root.dataset.view=screen
+    s=newRun(fleet,mission,pace)
+    s.reduced=isReduced()
+    present(cockpit(),'.air-flight')
+    const track=find('.air-track')
+    let startX
+    track.onpointerdown=e=>{startX=e.clientX}
+    track.onpointercancel=()=>{startX=null}
+    track.onpointerup=e=>{
+      if(startX==null||s.mode!=='flying')return
+      const dx=e.clientX-startX
+      startX=null
+      if(Math.abs(dx)>30)steer(s.lane+Math.sign(dx))
+      else if(!e.target.closest('button')){
+        const rect=track.getBoundingClientRect()
+        steer(Math.floor((e.clientX-rect.left)*s.lanes/rect.width))
+      }
+    }
+    find('#advance').onclick=advance
+    find('#land').onclick=finish
+    nextGate()
+    if(!s.reduced&&pace!=='step'){
+      s.mode='countdown'
+      delay=2.4
+      find('#advance').disabled=true
+      find('#countdown').hidden=false
+      find('#countdown').textContent='3'
+    }else s.started=true
+  }
+  function finish(){
+    if(!active)return
+    active=false
+    commit()
+    show(s.started?'end':'menu')
+  }
+  function hud(){
+    find('#air-gate').textContent='Gate '+(s.answers+(s.mode==='feedback'?0:1))
+    find('#air-life').textContent=(rules.missLimit-s.answers+s.hits)+' lives'
+    find('#air-score').textContent=formatPoints(s.score)+' pts'
+    find('#air-coins').innerHTML=money(s.credits)
+    find('.air-powers').innerHTML=Object.keys(s.powers).map(k=>`<span>${abilities[k].name} · ${k==='shield'?'1 hit':'1 gate'}</span>`).join('')
     const upcoming=s.items.find(item=>!item.done)
-    const radar=find('#radar')
-    radar.textContent=upcoming?(upcoming.hazard?'Avoid the red triangle':'Collect the cyan diamond')+' · '+laneNames[upcoming.lane]+' lane':'Choose the correct answer lane before the gate.'
-    radar.dataset.kind=upcoming?.hazard?'danger':'safe'
+    const status=find('#radar')
+    status.textContent=upcoming?({crystal:'Crystal',hazard:'Avoid hazard',box:'Mystery box'})[upcoming.type]+' · lane '+(upcoming.lane+1):'Fly through the correct answer'
+    status.dataset.type=upcoming?.type||'answer'
   }
-  function resetDistance(){
-    s.distance=boost=0
-    find('.distance i').style.transform='scaleX(0)'
+  function steer(lane){
+    if(s.mode!=='flying')return
+    s.lane=Math.min(s.lanes-1,Math.max(0,lane))
+    if(s.reduced||pace==='step')s.ship=s.lane
+    for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>b.setAttribute('aria-pressed',s.lane===i))
   }
-  function startGate(){
-    round++
-    q=deck.shift()
-    s.correct=q[2]
-    resetDistance()
-    s.items=[.28,.52,.74].map((at,i)=>({at,lane:Math.floor(Math.random()*3),hazard:i===1,done:false}))
-    configure('flying')
-    find('#task').textContent=q[0]
-    find('.flight-result').replaceChildren()
-    buttons.forEach((b,i)=>{
-      b.querySelector('span').textContent=q[1][i]
-      b.classList.remove('right','wrong')
-      b.setAttribute('aria-label',laneNames[i]+' lane, '+q[1][i])
-    })
+  function nextGate(){
+    const previous=s.lanes
+    startRound(s)
+    boost=0
+    find('.air-feedback').hidden=true
+    find('#pickup').textContent=''
+    find('#task').textContent=s.question
+    find('.air-answers').innerHTML=s.options.map((opt,i)=>`<button data-lane="${i}"><b>${i+1}</b> <span>${opt}</span></button>`).join('')
+    find('#air-lanes').innerHTML=s.options.map((opt,i)=>`<button aria-label="Lane ${i+1} · ${opt}">${i+1}</button>`).join('')
+    gates=[...root.querySelectorAll('[data-lane]')]
+    laneBtns=[...root.querySelectorAll('#air-lanes button')]
+    for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>b.onclick=()=>steer(i))
     steer(s.lane)
-    report()
-    section.focus({preventScroll:true})
-    section.scrollIntoView({block:'center'})
+    markScanner()
+    find('#advance').textContent=pace==='step'?'Advance':'Boost'
+    find('.air-flight').focus({preventScroll:true})
+    hud()
+    if(s.lanes!==previous)notify('Fourth lane unlocked','#93edff')
+    else if(s.answers>0&&s.answers%4===0)notify('Sector '+(1+s.answers/4),'#adceff')
   }
-  function reset(){
-    points=gates=round=combo=0
-    resetDistance()
-    s.items=[]
-    configure('ready')
-    steer(1)
-    buttons.forEach((b,i)=>{
-      b.classList.remove('right','wrong')
-      b.querySelector('span').textContent=laneNames[i]
-      b.removeAttribute('aria-label')
-    })
-    find('.flight-result').replaceChildren()
-    find('#task').textContent='Collect diamonds. Dodge triangles. Fly through the right answer.'
-    find('#radar').textContent='Clear 3 of 4 gates to earn the '+missions[mission.value].badge+' badge.'
-    find('#radar').dataset.kind='safe'
+  function markScanner(){
+    if(s.disabled<0)return
+    const i=s.disabled
+    for(const b of [gates[i],laneBtns[i]]){
+      b.classList.add('scanned')
+      b.setAttribute('aria-label','Lane '+(i+1)+' · ruled out · '+s.options[i])
+    }
+  }
+  function notify(text,color){
+    const el=find('#pickup')
+    el.textContent=text
+    el.style.color=color
+    toastUntil=t+1.32
+    if(!s.reduced)el.animate([{opacity:0,transform:'translate(-50%,10px)'},{opacity:1,transform:'translate(-50%,0)'}],{duration:165})
   }
   function resolve(){
-    const hit=s.lane===s.correct
-    if(hit){points+=100+10*combo;gates++;combo++}else combo=0
-    if(!reduced)scene?.burst(s.lane,hit?'#67ffcf':'#ff607a')
-    buttons[s.correct].classList.add('right')
-    if(!hit)buttons[s.lane].classList.add('wrong')
-    const end=round===4
-    configure(end?'end':'feedback')
-    let summary=''
-    if(end){
-      const i=Number(mission.value)
-      const fresh=gates>=3&&records[i].gates<3
-      record=records[i]
-      record.best=Math.max(record.best,points)
-      record.gates=Math.max(record.gates,gates)
-      saveRecord()
-      drawHUD()
-      const tile=find('[data-mission="'+i+'"]')
-      tile.querySelector('small').textContent=missions[i].badge+' · '+record.gates+'/4 gates'
-      if(record.gates>=3)tile.querySelector('.icon').outerHTML=icon('seal-check','passed')
-      summary=`<h3>${gates}/4 gates · ${points} points</h3><p>${fresh?missions[i].badge+' earned · +20 XP':gates>=3?'Mission cleared. Best score saved for this session.':'Clear three gates in a run to earn the badge.'} <a href="#/learn/${missions[i].route}">Review topic</a> · <a href="#/progress">My progress</a></p>`
-    }
-    find('#radar').textContent=(hit?'Correct! ':'Correct lane · ')+q[1][s.correct]
-    find('#radar').dataset.kind=hit?'safe':'danger'
-    find('.flight-result').innerHTML=`<p>${q[3]}</p>${summary}`
-    launch.focus({preventScroll:true})
-    launch.scrollIntoView({block:'nearest'})
+    const result=scoreGate(s,records)
+    logActivity('gate',mission,result.right)
+    commit()
+    hud()
+    scene?.burst(s.lane,result.right?'#6cf7ca':'#ff7862')
+    for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>{
+      b.disabled=true
+      if(i===s.correct)b.classList.add('right')
+      else if(i===s.lane)b.classList.add('wrong')
+    })
+    const panel=find('.air-feedback')
+    panel.hidden=false
+    panel.classList.toggle('miss',!result.right)
+    const bonus=result.fresh?missions[mission].badge+' earned · +20 XP':result.reward?'Sector cleared · +10 credits included':''
+    panel.innerHTML=`<strong>${result.right?'Correct · +'+result.points+' points · +'+result.credits+' credits':'Correct answer · '+s.options[s.correct]}</strong>
+      <p>${s.why}</p>${bonus?'<b>'+bonus+'</b>':''}`
+    find('#radar').textContent=result.over?'Out of lives':s.expired.length?s.expired.join(' + ')+' expired':s.combo?s.combo+' correct in a row':'Next gate ready'
+    find('#advance').textContent=result.over?'Results':'Next gate'
+    find('#advance').focus({preventScroll:true})
+    delay=5.5
   }
-  function advance(amount){
+  function move(amount){
     s.distance=Math.min(1,s.distance+amount)
+    s.travel=s.answers+s.distance
     for(const item of s.items){
-      if(item.done||item.at>s.distance+.00001)continue
-      item.done=true
-      if(item.lane===s.lane){
-        points=Math.max(0,points+(item.hazard?-25:20))
-        if(!reduced)scene?.burst(s.lane,item.hazard?'#ff5871':'#37ffef')
-        drawHUD()
+      if(item.done||s.distance+.00001<item.at)continue
+      const event=takeItem(s,item)
+      if(event){
+        scene?.burst(s.lane,event[1])
+        notify(...event)
+        markScanner()
+        hud()
       }
-      report()
     }
-    find('.distance i').style.transform='scaleX('+s.distance+')'
     if(s.distance>=1)resolve()
   }
-  function action(){
-    if(s.mode==='ready'||s.mode==='end'){
-      reset()
-      deck=[...missions[mission.value].rounds]
-      for(let i=deck.length-1;i>0;i--){
-        const j=Math.floor(Math.random()*(i+1))
-        ;[deck[i],deck[j]]=[deck[j],deck[i]]
-      }
-      startGate()
-    }else if(s.mode==='feedback')startGate()
-    else{
+  function advance(){
+    if(s.mode==='feedback'){
+      if(s.last.over)finish()
+      else nextGate()
+    }else if(s.mode==='flying'){
       const target=s.items.find(item=>!item.done)?.at||1
-      if(reduced||!Number(speed.value))advance(target-s.distance)
+      if(pace==='step')move(target-s.distance)
       else boost=target
     }
   }
-  function tick(now){
-    const dt=Math.min(.08,(now-last)/1000);last=now
-    if(visible&&!document.hidden){
-      if(!reduced)runningTime+=dt
-      s.ship+=(s.lane-s.ship)*(1-Math.exp(-dt*14))
-      if(s.mode==='flying'&&Number(speed.value)){
-        if(boost>s.distance)advance(Math.min(boost-s.distance,dt*1.8))
-        else advance(dt/Number(speed.value))
+
+  function tick(dt){
+    if(s.mode==='countdown'){
+      delay-=dt
+      const el=find('#countdown')
+      if(delay<=0){
+        s.started=true
+        s.mode='flying'
+        el.hidden=true
+        find('#advance').disabled=false
+      }else{
+        const n=String(Math.ceil(delay/.8))
+        if(el.textContent!==n){
+          el.textContent=n
+          if(!s.reduced)el.animate([{transform:'scale(1.24)'},{transform:'scale(1)'}],{duration:220})
+        }
       }
-      scene?.draw(runningTime,s,dt)
+    }else if(s.mode==='flying'){
+      s.seconds+=dt
+      s.speed+=(targetSpeed(s)-s.speed)*(1-Math.exp(-dt*1.25))
+      s.peak=Math.max(s.peak,s.speed)
+      if(pace!=='step')move(boost>s.distance?Math.min(boost-s.distance,dt*1.25):dt/gateSeconds(s))
+    }else if(s.mode==='feedback'&&pace!=='step'&&(delay-=dt)<=0){
+      advance()
+      if(!active)return
     }
-    frame=requestAnimationFrame(tick)
+    s.ship+=(s.lane-s.ship)*(1-Math.exp(-dt*14))
+    const rate=find('#air-speed')
+    const paceText=pace==='step'?'Steps':(rules[pace]/gateSeconds(s)).toFixed(2)+'×'
+    if(rate.textContent!==paceText)rate.textContent=paceText
+    if(t>=toastUntil&&find('#pickup').textContent)find('#pickup').textContent=''
+    find('.air-distance i').style.transform='scaleX('+s.distance+')'
   }
-  buttons.forEach((b,i)=>b.onclick=()=>steer(i))
-  find('.track').onclick=e=>{
-    const bounds=e.currentTarget.getBoundingClientRect()
-    steer(Math.floor((e.clientX-bounds.left)*3/bounds.width))
+  function animate(now){
+    const dt=Math.max(0,Math.min(.07,(now-lastTime)/1000))
+    lastTime=now
+    if(seen&&!document.hidden&&scene){
+      t+=dt
+      s.reduced=isReduced()
+      if(active)tick(dt)
+      if(scene){
+        const output=scene.draw(t,s,dt)
+        if(active)output.gates.forEach(({x,y,width},i)=>{
+          const el=gates[i]
+          if(!el)return
+          el.style.width=Math.max(30,width)+'px'
+          el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
+        })
+      }
+    }
+    frame=requestAnimationFrame(animate)
   }
-  function keydown(e){
-    if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select'))return
+  function keys(e){
+    if(!active||e.altKey||e.metaKey||e.ctrlKey||!root.contains(document.activeElement))return
     const key=e.key.toLowerCase()
-    if(!section.contains(document.activeElement))return
-    if(['a','arrowleft'].includes(key))steer(s.lane-1)
-    else if(['d','arrowright'].includes(key))steer(s.lane+1)
-    else if(['1','2','3'].includes(key))steer(Number(key)-1)
-    else if(key===' '&&s.mode==='flying'){if(!e.repeat)action()}
-    else if(key==='enter'&&s.mode==='feedback'&&e.target!==abort){if(!e.repeat)action()}
-    else return
+    if(key==='a'||key==='arrowleft')steer(s.lane-1)
+    else if(key==='d'||key==='arrowright')steer(s.lane+1)
+    else if(/^[1-4]$/.test(key)&&Number(key)<=s.lanes)steer(Number(key)-1)
+    else if((key===' '||key==='enter'&&s.mode==='feedback')&&e.target!==find('#land')){
+      if(!e.repeat)advance()
+    }else return
     e.preventDefault()
   }
-  launch.onclick=action
-  abort.onclick=()=>{reset();launch.focus()}
-  mission.onchange=reset
-  root.querySelectorAll('[data-mission]').forEach(b=>b.onclick=()=>{
-    mission.value=b.dataset.mission;reset();section.scrollIntoView({block:'center'});launch.focus({preventScroll:true})
+  function scroll(){
+    if(screen!=='menu')return
+    const value=isReduced()?0:Math.min(90,scrollY*.21)
+    if(value!==prevScroll)find('canvas').style.transform='translateY('+value+'px)'
+    prevScroll=value
+  }
+  function onHide(){
+    if(active)commit()
+  }
+  const visibility=new IntersectionObserver(items=>seen=items[0].isIntersecting)
+  visibility.observe(root)
+  const motion=new MutationObserver(()=>{
+    if(isReduced()){
+      pace='step'
+      if(screen==='menu')find('#speed').value=pace
+      if(active){
+        s.pace=pace
+        if(s.mode==='flying')find('#advance').textContent='Advance'
+      }
+    }
+    scroll()
   })
-  reset()
-  document.addEventListener('keydown',keydown)
-  frame=requestAnimationFrame(tick)
-  return ()=>{observer.disconnect();preference.disconnect();scene?.destroy();cancelAnimationFrame(frame);document.removeEventListener('keydown',keydown)}
+  motion.observe(document.documentElement,{attributes:true,attributeFilter:['class']})
+  root.addEventListener('click',navigate)
+  root.addEventListener('keydown',keys)
+  window.addEventListener('scroll',scroll,{passive:true})
+  window.addEventListener('pagehide',onHide)
+  show('menu',false)
+  frame=requestAnimationFrame(animate)
+  return ()=>{
+    onHide()
+    visibility.disconnect()
+    motion.disconnect()
+    window.removeEventListener('pagehide',onHide)
+    window.removeEventListener('scroll',scroll)
+    cancelAnimationFrame(frame)
+    scene?.destroy()
+  }
 }

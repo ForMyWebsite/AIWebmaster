@@ -1,0 +1,252 @@
+/* Reading desk */
+.study-layout{
+  display:grid;
+  grid-template-columns:minmax(16rem,1fr) minmax(0,2.35fr);
+  gap:clamp(2.1rem,6vw,6.5rem);
+  max-width:78rem;
+  align-items:start;
+}
+.study-layout .text-link{font-size:.98rem}
+.study-outline{
+  position:sticky;top:calc(var(--header) + 1.25rem);
+  max-height:calc(100dvh - var(--header) - 2.5rem);
+  overflow:auto;scrollbar-width:thin;
+  padding:.5rem;
+  margin:-.5rem
+}
+.study-toggle{display:none}
+.study-outline h2{
+  margin:1.45rem 0 .8rem;
+  font-size:1.48rem;letter-spacing:-.042em;
+}
+.study-tally{display:flex;gap:.85rem;align-items:center;font-size:.85rem;color:#bdcdec;margin-bottom:1.2rem}
+.study-tally progress{min-width:2rem;height:.34rem;flex:1}
+.study-tally span{flex-shrink:0}
+.study-outline .lesson-link{padding:.8rem .7rem;gap:.72rem;font-size:.96rem;min-height:3.5rem;border:0;border-radius:5px}
+.study-outline .lesson-link .ordinal{
+  font-size:.85rem;border:1px solid #35435a;border-radius:50%;
+  aspect-ratio:1;align-items:center;font-variant-numeric:tabular-nums;
+}
+.study-outline .lesson-link .passed{height:1.55rem}
+.study-outline .lesson-link[aria-current]{
+  font-weight:515;background:linear-gradient(95deg,#153886,#12295b 85%);
+  color:#fff;box-shadow:inset 3px 0 #6198ff;
+}
+.study-outline .lesson-link[aria-current] .ordinal{background:#3e64ef;color:white;border-color:#7099ff}
+.study-outline .text-link.study-lab{
+  width:100%;border-top:1px solid var(--line);padding:.95rem 0 .35rem;margin-top:1rem;
+}
+.study-outline .text-link:last-child{margin-top:0}
+
+.study-article{min-width:0;max-width:48.5rem}
+.study-article [tabindex="-1"]:focus{outline:none}
+.study-article p{color:#cad7ed;font-size:1.085rem;line-height:1.72;text-wrap:pretty}
+.study-article h2{font-size:clamp(1.55rem,2.4vw,2rem);margin:0 0 .7rem;line-height:1.2;letter-spacing:-.042em}
+.study-jump,.study-jump button,.study-options,.study-terms,.study-drawer-header,
+.study-drawer-info,.study-cards summary,.study-drawer-header button{display:flex;align-items:center}
+.study-jump{border-bottom:1px solid var(--line);gap:clamp(.9rem,2.3vw,2.5rem);padding-bottom:.4rem}
+.study-jump button{
+  padding:.65rem .15rem;gap:.45rem;color:#b6ccec;
+  font-size:.97rem;font-weight:495;min-height:2.75rem
+}
+.study-jump button .icon{color:#8cbcff}
+.study-jump button:hover{color:white;box-shadow:0 2px #447cff}
+.study-article .intro{
+  font-size:clamp(1.28rem,1.9vw,1.55rem);line-height:1.5;letter-spacing:-.027em;
+  margin:1.65rem 0;color:white
+}
+
+/* Interactive worked example. The connector sweeps once per change. */
+.study-demo{
+  --pad:clamp(1.05rem,2.4vw,1.9rem);
+  border:1px solid #304875;border-radius:.6rem;
+  background:linear-gradient(115deg,#0f1c33,#071122);
+  overflow:hidden;
+}
+.study-demo h2{font-size:1.19rem;padding:var(--pad) var(--pad) 0;letter-spacing:-.025em}
+.study-options{padding:.35rem var(--pad) 1.2rem;gap:.45rem;flex-wrap:wrap}
+.study-options button,.study-terms button{
+  border:1px solid #485976;border-radius:.3rem;
+  line-height:1.35;min-height:2.65rem;padding:.5rem .95rem;color:#d5e2fa;
+  font-size:.945rem;transition:background .17s,color .17s,border-color .17s;
+}
+.study-options button:hover,.study-terms button:hover{background:#182f54;color:white;border-color:#679bfb}
+.study-options [aria-pressed=true]{background:#2850df;border-color:#668eff;color:#fff}
+#study-output{border-top:1px solid #263758;background:#071022}
+.study-track{
+  display:grid;grid-template-columns:1fr minmax(2.2rem,24%) 1fr;align-items:center;
+  gap:.55rem;
+  padding:1.9rem var(--pad);
+  background:radial-gradient(ellipse at 76% 45%,#0c47af66,transparent 56%),radial-gradient(circle,#6398ef40 .85px,transparent 1px) center/9px 9px;
+}
+.study-track strong{
+  background:#0a1729;border:1px solid #435c84;border-radius:6px;
+  display:grid;place-items:center;text-align:center;
+  padding:.85rem .55rem;min-height:4.3rem;
+  font-weight:495;font-size:clamp(1.02rem,1.45vw,1.28rem);
+  letter-spacing:-.026em;line-height:1.25;overflow-wrap:anywhere;
+}
+.study-track strong:last-child{background:#103883;border-color:#598cff;animation:study-lit .4s ease-out}
+.study-track-line{position:relative;height:2px;background:#457bd6}
+.study-track-line::before{
+  position:absolute;content:"";width:28%;height:4px;top:-1px;left:0;opacity:0;
+  background:linear-gradient(90deg,transparent,#a5f2ff);animation:study-pulse .56s ease-out
+}
+.study-track-line::after{
+  position:absolute;content:"";width:.65rem;height:.65rem;
+  border-top:2px solid #8ac3ff;border-right:2px solid #8ac3ff;
+  top:1px;right:0;transform:translateY(-50%) rotate(45deg)
+}
+@keyframes study-pulse{0%{opacity:0} 35%,65%{opacity:1} 100%{opacity:0;left:72%}}
+@keyframes study-lit{from{background:#214dc4}}
+#study-output p{border-top:1px solid #263758;font-size:1rem;padding:1.1rem var(--pad);line-height:1.5;color:#cedfff}
+
+.study-track strong:first-child{gap:.55rem}
+.study-track svg{width:min(8.65rem,92%);margin:.15rem auto;height:auto}
+.study-voters{display:flex;gap:.65rem;align-items:center;margin-top:.3rem}
+.study-voters span{width:1.2rem;height:1.2rem;background:#6d9fff;border-radius:50%}
+.study-voters span.Dart{clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0;background:#71e9c8}
+.study-matrix{
+  width:calc(100% - 2 * var(--pad));margin:0 auto 1.1rem;
+  table-layout:fixed;text-align:center;border-collapse:separate;border-spacing:3px;
+  font-variant-numeric:tabular-nums;line-height:1.3
+}
+.study-matrix caption{text-align:left;color:#a3bdda;font-size:.89rem;padding-top:1.15rem}
+.study-matrix th,.study-matrix td{padding:.68rem .14rem;font-weight:480}
+.study-matrix th{font-size:.92rem;color:#b8cced}
+.study-matrix th:first-child{text-align:left}
+.study-matrix td{background:#142443;border-radius:3px}
+.study-matrix td:has(strong){background:#174fc2;outline:1px solid #769dff}
+.study-matrix strong{font-weight:530}
+.study-clip-matrix{padding:1.4rem var(--pad)}
+.study-clips{transition:opacity .15s ease-out}
+.study-clips span{font-size:.95rem}
+.study-clips+.study-clips{margin-top:1.05rem}
+.study-clips>div{display:grid;grid-template-columns:repeat(30,1fr);gap:4px;margin-top:.5rem}
+.study-clips i{background:#588aff;border-radius:2px;aspect-ratio:1}
+.study-clips:last-child i{background:#f3af7a;border-radius:50%}
+.study-clips.muted i{opacity:.13}
+#study-output b{font-weight:555;color:#fff}
+@media(max-width:560px){
+  .study-clips>div{grid-template-columns:repeat(15,1fr)}
+  .study-matrix{font-size:.93rem}
+  .study-matrix th{font-size:.845rem}
+}
+#study-glossary .study-cards[open]+dl{display:none}
+
+/* The explanation is a continuous reading path, with vocabulary in context. */
+.study-notes{margin-top:clamp(2rem,4vw,3.4rem)}
+.study-notes section{position:relative;padding:0 0 1.8rem 1.95rem}
+.study-notes section:not(:last-child)::before{
+  content:"";position:absolute;left:.33rem;top:1.06rem;
+  height:100%;width:1px;background:#345081
+}
+.study-notes section::after{
+  content:"";position:absolute;left:0;top:.74rem;
+  width:.75rem;height:.75rem;border:2px solid #75abff;border-radius:50%;background:#113a8e
+}
+.study-term{
+  display:inline;color:#9dc7ff;font-weight:470;text-decoration:underline dotted;
+  text-decoration-color:#668ac8;text-underline-offset:.21em;text-align:left;
+}
+.study-term:hover{color:#e6f3ff;text-decoration-style:solid}
+.study-terms{gap:.5rem;flex-wrap:wrap;margin-left:1.95rem}
+.study-terms span{font-size:.92rem;color:#becde8;margin-right:.3rem}
+.study-terms button{font-size:.895rem;min-height:2.3rem;padding:.38rem .72rem;border-color:#313e57}
+.study-article .lesson-video h2{margin-top:.55rem}
+.study-article .lesson-video{padding-block:2.1rem}
+.study-watch-link{margin-top:1.05rem}
+.study-article .video-spot iframe{border-radius:6px}
+.study-article .lesson-video small a{display:inline-block;padding:.5rem .12rem;text-underline-offset:.18rem}
+.study-article .lesson-video small a:hover{color:#fff}
+#study-practice{padding:0 0 0 1.55rem;margin-bottom:2.4rem;border-left:3px solid #3e6bfd}
+#study-practice .text-link{margin-top:.5rem}
+.study-article .check{background:linear-gradient(135deg,#111f3c,#0b111d 60%);border-color:#2f4664}
+.study-article .check label{color:#d7e3f9}
+.study-article .check label:has(:checked){color:#fff;background:#18387b}
+
+/* Vocabulary lookup stays in the current lesson. */
+html:has(#study-glossary[open]){overflow:hidden}
+#study-glossary{
+  --pad:clamp(1rem,4vw,2.3rem);
+  position:fixed;inset:0 0 0 auto;margin:0;
+  background:#070c16;padding:0;
+  width:min(100%,34rem);max-width:100%;height:100dvh;max-height:100%;
+  border:0;border-left:1px solid #303d56;border-radius:0;overscroll-behavior:contain;
+  scroll-padding-top:5rem
+}
+#study-glossary[open]{animation:study-open .2s ease-out}
+@keyframes study-open{from{transform:translateX(2rem);opacity:.2}}
+.study-drawer-header{
+  justify-content:space-between;position:sticky;z-index:1;top:0;
+  padding:.8rem var(--pad);background:#0a1120;border-bottom:1px solid var(--line);
+}
+.study-drawer-header h2{font-size:1.72rem}
+.study-drawer-header button{justify-content:center;width:2.75rem;height:2.75rem;color:#b1c4e9;border-radius:4px}
+.study-drawer-header button:hover{color:#fff;background:#233556}
+.study-drawer-body{padding:1.5rem var(--pad)}
+#study-glossary .filters{grid-template-columns:1fr;gap:.93rem}
+#study-glossary .filters label{font-size:.94rem}
+#study-glossary .filters select,#study-glossary .searchbox{max-width:100%;height:2.95rem;font-size:1rem}
+.study-drawer-info{justify-content:space-between;min-height:3.65rem;gap:1rem}
+#study-glossary #count{margin:0;padding:0;font-size:.94rem}
+.study-drawer-info button{font-size:.95rem;flex:none}
+.study-cards{
+  border-radius:.4rem;background:linear-gradient(120deg,#102346,#0c1629);
+  border:1px solid #314c7a;margin:0 0 1.3rem;
+}
+.study-cards summary{padding:.95rem;gap:.65rem;cursor:pointer;list-style:none}
+.study-cards summary::-webkit-details-marker{display:none}
+.study-cards summary .icon{color:#a4c4ff}
+.study-cards summary .icon:last-child{margin-left:auto}
+.study-cards[open] summary .icon:last-child{transform:rotate(180deg)}
+.study-cards>div{padding:1.2rem 1rem;border-top:1px solid #314c7a}
+.study-cards p{margin:.7rem 0 1rem;color:#c7daf7}
+.study-cards .btn{min-height:2.82rem;padding:.58rem .9rem;font-size:.94rem}
+#study-glossary dl>div{display:block;padding:1.1rem 0}
+#study-glossary dt{margin-bottom:.48rem}
+#study-glossary dd{font-size:1.01rem;line-height:1.6}
+
+@media(max-width:900px){
+  .study-layout{display:block;max-width:44rem}
+  .study-outline{
+    position:static;overflow:visible;max-height:none;margin:0 0 .75rem;
+    display:grid;grid-template-columns:1fr auto;gap:0 1rem;
+    background:#0b1426;border:1px solid var(--line);padding:.25rem .95rem;border-radius:.3rem
+  }
+  .study-outline .text-link,.study-toggle{font-size:.94rem}
+  .study-toggle{display:flex;align-items:center;gap:.4rem;min-height:2.75rem}
+  .study-toggle[aria-expanded=true] .icon{transform:rotate(180deg)}
+  #study-lessons{grid-column:1/-1;padding:.4rem 0 1rem}
+  #study-lessons h2{margin:.6rem 0}
+  .study-toggle[aria-expanded=false]+#study-lessons{display:none}
+  .study-jump{justify-content:space-between}
+}
+@media(max-width:600px){
+  .study-layout .study-article p{font-size:1rem;line-height:1.65}
+  .study-layout .study-article .intro{font-size:1.19rem;line-height:1.48;margin:1.3rem 0}
+  .study-jump{gap:.45rem}
+  .study-jump button{font-size:.91rem;gap:.28rem}
+  .study-jump .icon{width:1.05rem}
+  .study-options{gap:.32rem}
+  .study-options button{font-size:.895rem;padding:.47rem .6rem}
+  .study-track{grid-template-columns:1fr 1.5rem 1fr;padding:1.35rem .75rem;gap:.45rem}
+  .study-track strong{font-size:.95rem;padding:.65rem .3rem;min-height:3.7rem}
+  .study-notes section{padding-left:1.3rem}
+  .study-notes section::after{top:.61rem}
+  .study-notes section:not(:last-child)::before{top:.92rem}
+  .study-terms{margin-left:0}
+  .study-article .lesson-video{padding-block:1.65rem}
+  #study-practice{padding-left:1rem}
+}
+@media(max-width:415px){
+  .study-jump .icon{display:none}
+  .study-options{display:grid;grid-template-columns:1fr}
+  .study-track{grid-template-columns:1fr;gap:.8rem;padding:1.1rem}
+  .study-track strong{min-height:2.9rem}
+  .study-track-line{width:1rem;justify-self:center;transform:rotate(90deg)}
+  .study-track-line::after{width:.48rem;height:.48rem}
+}
+@media(prefers-reduced-motion:reduce){
+  #study-glossary,.study-track-line::before,.study-track strong{animation:none!important}
+}

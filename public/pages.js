@@ -1,15 +1,17 @@
 import { modules, path, completed, nextKey, lessonKey, score } from './course.js'
-import { glossary, sources } from './resources.js'
+import { sources } from './resources.js'
 import { icon } from './icons.js'
 import { renderLab } from './lab.js'
 
 import { homeSections, dashboard } from './explore.js'
-import { arcadePage, gameXP, gameBadges, readRecords } from './arcade.js'
+import { gameXP, gameBadges, readRecords } from './fleet.js'
+import { studyPage, glossaryDrawer } from './study.js'
+import { moduleHeatmap, activityCalendar, hasActivity } from './activity.js'
 import { videos } from './videos.js'
 
-export const routes={home:'Home',modules:'Modules',lab:'AI Lab',game:'Signal Run',glossary:'Glossary',references:'References',progress:'My progress'}
+export const routes={home:'Home',modules:'Modules',lab:'AI Lab',game:'Signal Run',references:'References',progress:'My progress'}
 export const url = key => '#/'+(key==='home'?'':key)
-const logo=`<a class="wordmark" href="#/" aria-label="Synapse home"><img src="assets/mark.svg" width="40" height="40" alt="">synapse</a>`
+const logo=`<a class="wordmark" href="#/" aria-label="Synapse home"><img src="assets/mark.svg" width="40" height="40" alt="">Synapse</a>`
 function nav(current,footer=false){
   return Object.entries(routes).filter(([id])=>footer||id!=='progress')
     .map(([id,name])=>`<a href="${url(id)}" ${current===id?'aria-current="page"':''}>${name}</a>`).join('')
@@ -22,7 +24,7 @@ export function header(page) {
     <button type="button" id="menu" aria-expanded="false" aria-controls="navigation" aria-label="Open menu">${icon('list')}</button></div>
   </div>`
 }
-export const footer=`<div class="bar">${logo}<nav aria-label="Footer">${nav('',true)}</nav><label class="motion-setting"><input id="reduce" type="checkbox">Reduce animation</label></div>`
+export const footer=`<div class="bar">${logo}<nav aria-label="Footer">${nav('',true)}<button class="text-link" data-open-glossary aria-haspopup="dialog">Glossary</button></nav><label class="motion-setting"><input id="reduce" type="checkbox">Reduce animation</label></div>${glossaryDrawer()}`
 
 function start(done){
   const key=nextKey(done)
@@ -77,7 +79,7 @@ const moduleLink=(m,i,done,selected=false)=>{
     <span>${m.lessons[i].name}</span>${icon('caret-right')}</a>`
 }
 export function catalog(done){
-  return banner('Learning modules','Explore 15 video lessons. Finish the five lessons in any module to earn its badge.')+`<div class="wrap catalog content"><div class="catalog-row"><label class="searchbox">${icon('magnifying-glass')}<input type="search" aria-label="Find a lesson" id="lesson-search" placeholder="Find a lesson" maxlength="80"></label><label><input id="unread" type="checkbox"> Unfinished only</label><p id="catalog-count" role="status"></p></div>${modules.map(m=>`
+  return banner('Learning modules','Explore 15 video lessons. Finish the five lessons in any module to earn its badge.')+`<div class="wrap catalog content">${moduleHeatmap(done)}<div class="catalog-row"><label class="searchbox">${icon('magnifying-glass')}<input type="search" aria-label="Find a lesson" id="lesson-search" placeholder="Find a lesson" maxlength="80"></label><label><input id="unread" type="checkbox"> Unfinished only</label><p id="catalog-count" role="status"></p></div>${modules.map(m=>`
     <section class="subject">
       <div>${icon(m.symbol,'big')}<h2>${m.title}</h2><p>${m.summary}</p>
         <a class="text-link" href="#/lab/${m.tool}">${icon('flask')}${m.link}</a>
@@ -108,16 +110,6 @@ export function bindCatalog(root) {
   input.oninput=unread.onchange=filter
   filter()
 }
-function videoLesson(key){
-  const video=videos[key]
-  return `<section class="lesson-video">
-    <div class="meta">Video · ${video.by}</div>
-    <h2>${video.title}</h2>
-    <p>${video.focus}</p>
-    <div class="video-spot"><button class="btn blue" type="button" data-video="${video.id}">${icon('play-fill')}Load video</button></div>
-    <small>Loads YouTube on request. If the player is blocked, <a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/watch?v=${video.id}">open the video on YouTube</a>.</small>
-  </section>`
-}
 export function askQuestion(lesson,n,passed){
   const item=lesson.questions[n]
   return `<div class="meta">Question ${n+1} of ${lesson.questions.length} &nbsp; / &nbsp; ${passed?'Review':'10 XP for all three'}</div>
@@ -128,22 +120,7 @@ export function askQuestion(lesson,n,passed){
     <button type="submit" class="btn blue">Check answer</button>`
 }
 export function lessonPage(m,i,done) {
-  const lesson=m.lessons[i]
-  return banner(lesson.name,'',m.title+' &nbsp;/&nbsp; Lesson '+(i+1)+' of 5')+`
-    <div class="wrap content reading">
-      <aside><a class="text-link back" href="#/modules">${icon('caret-left')}All modules</a>
-        <h2>${m.title}</h2>${m.lessons.map((_,index)=>moduleLink(m,index,done,index===i)).join('')}
-        <a class="text-link" href="#/lab/${m.tool}">${icon('flask')}${m.link}</a>
-      </aside>
-      <article><p class="intro">${lesson.intro}</p>
-        ${lesson.sections.map(([title,text])=>`<h2>${title}</h2><p>${text}</p>`).join('')}
-        <blockquote>${lesson.example}</blockquote>
-        ${videoLesson(lessonKey(m,i))}
-        <form id="check" class="check">${askQuestion(lesson,0,done.has(lessonKey(m,i)))}</form>
-        <div class="actions lesson-end"><a class="text-link" href="#/references">Lesson sources</a>
-        <a class="text-link" href="#/glossary">Glossary</a></div>
-      </article>
-    </div>`
+  return banner(m.lessons[i].name,'',m.title+' &nbsp;/&nbsp; Lesson '+(i+1)+' of 5')+studyPage(m,i,done,askQuestion)
 }
 export function checkResult(m,i,done,newAward) {
   const earned = newAward && completed(m,done)===m.lessons.length
@@ -156,56 +133,8 @@ export function checkResult(m,i,done,newAward) {
     <div class="actions"><a class="btn blue" href="${key?'#/learn/'+key:'#/progress'}">${key?'Next lesson':'View progress'}${icon('caret-right')}</a>
     ${key?'<a class="text-link" href="#/progress">My progress</a>':''}</div>`
 }
-export const gamePage=records=>banner('Signal Run','Pilot a ship through four AI decisions. Choose a lane, collect diamonds and earn a badge for each mission.','Flight arcade')+arcadePage(records)
+export const gamePage=()=>'<h1 class="sr-only">Signal Run</h1><section class="air" aria-label="Signal Run flight game" tabindex="-1"></section>'
 export const labPage = tool=>banner('AI Lab','Test a classifier, build a prompt, evaluate evidence or explore a word prediction model.')+`<section class="wrap content lab-wrap">${renderLab(tool)}</section>`
-export function glossaryPage(){
-  return banner('AI glossary','Look up a term or explore the vocabulary in each module.')+`
-  <section class="wrap content dictionary">
-    <div class="flash">
-      <div><span class="meta">Flashcards</span><h2 id="flash-term"></h2><p id="flash-def" aria-live="polite"></p></div>
-      <div class="actions"><button class="btn blue" id="reveal">Show definition</button><button id="another" class="btn light">Next term</button></div>
-    </div>
-    <div class="filters">
-      <label>Search terms and definitions<div class="searchbox">${icon('magnifying-glass')}<input type="search" id="search" placeholder="Try “token”" maxlength="90"></div></label>
-      <label>Module<select id="filter"><option value="all">All modules</option>${modules.map(m=>`<option value="${m.id}">${m.title}</option>`).join('')}</select></label>
-    </div>
-    <p id="count" role="status"></p>
-    <dl></dl>
-    <button class="btn light" id="clear" hidden>Clear filters</button>
-  </section>`
-}
-export function bindGlossary(main){
-  const input=main.querySelector('#search'), filter=main.querySelector('#filter'),clear=main.querySelector('#clear')
-  let list=[],card=0
-  const front=main.querySelector('#flash-term'),back=main.querySelector('#flash-def'),reveal=main.querySelector('#reveal')
-  function draw(){
-    main.querySelector('.flash').hidden=!list.length
-    if(!list.length)return
-    front.textContent=list[card][0]
-    back.textContent='How would you explain this term to a friend?'
-    reveal.textContent='Show definition'
-    reveal.setAttribute('aria-expanded','false')
-    main.querySelector('#another').disabled=list.length===1
-  }
-  reveal.onclick=()=>{
-    if(reveal.getAttribute('aria-expanded')==='true')return draw()
-    back.textContent=list[card][1]
-    reveal.textContent='Hide definition'
-    reveal.setAttribute('aria-expanded','true')
-  }
-  main.querySelector('#another').onclick=()=>{card=(card+1)%list.length;draw()}
-  function refresh(){
-    const q=input.value.trim().toLowerCase()
-    const terms=glossary.filter(([term,def,id])=>(filter.value==='all'||filter.value===id)&&(term+' '+def).toLowerCase().includes(q))
-    list=terms;card=0;draw()
-    main.querySelector('#count').textContent=terms.length?terms.length+(terms.length===1?' term':' terms'):'No terms found. Try a shorter search or another module.'
-    main.querySelector('dl').innerHTML=terms.map(([term,def])=>`<div><dt>${term}</dt><dd>${def}</dd></div>`).join('')
-    clear.hidden=!!terms.length
-  }
-  input.oninput=filter.onchange=refresh
-  clear.onclick=()=>{input.value='';filter.value='all';refresh();input.focus()}
-  refresh()
-}
 export function progressPage(done,records=readRecords(null)) {
   const total=modules.filter(m=>completed(m,done)===m.lessons.length).length
   return banner('My progress','Track lesson checks and flight records. Earn up to 150 XP from lessons and 60 XP from Signal Run.')+`
@@ -217,6 +146,7 @@ export function progressPage(done,records=readRecords(null)) {
         ${done.size<15?start(done):'<a class="btn blue" href="#/modules">Review lessons</a>'}
       </section>
       <progress max="15" value="${done.size}" aria-label="Total lessons completed"></progress>
+      ${activityCalendar()}
       ${dashboard(done,records)}
       <h2>${done.size===15?'All modules complete':'Module badges'}</h2>
       ${modules.map(m=>{
@@ -226,11 +156,11 @@ export function progressPage(done,records=readRecords(null)) {
           <span class="count">${n===5?'Earned':n*10+' / 50 XP'}</span>${icon('caret-right')}</a>`
       }).join('')}
       <div class="reset-row"><p>Progress is stored only in this browser on this device. Clearing site data will erase it.</p>
-        <button class="text-link" id="reset" ${done.size||records.some(r=>r.best||r.gates)?'':'disabled'}>Reset progress</button>
+        <button class="text-link" id="reset" ${done.size||hasActivity()||records.some(r=>r.best||r.gates)?'':'disabled'}>Reset progress</button>
       </div>
       <dialog aria-labelledby="reset-title">
         <h2 id="reset-title">Reset progress?</h2>
-        <p>This will erase all lesson checks, flight records, XP and badges from this browser. This can’t be undone.</p>
+        <p>This will erase the activity calendar, lessons, XP, badges, flight records, credits and aircraft purchases from this browser. This can’t be undone.</p>
         <form method="dialog" class="actions"><button class="btn light" autofocus>Cancel</button>
           <button value="reset" class="btn danger">Reset progress</button></form>
       </dialog>
@@ -246,12 +176,12 @@ export function referencesPage(){
       <section><h2>Lesson videos</h2><div>${modules.map(m=>`<details class="video-list"><summary>${m.title} · 5 videos</summary>${m.lessons.map((l,i)=>{
           const v=videos[lessonKey(m,i)]
           return `<article><span>${v.by}</span><h3><a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener noreferrer">${v.title}${icon('arrow-up-right')}</a></h3><a href="#/learn/${lessonKey(m,i)}">${l.name}</a></article>`
-        }).join('')}</details>`).join('')}<p>Videos remain with their publishers. YouTube hosts the embedded players. Captions and availability depend on the publisher.</p></div></section>
+        }).join('')}</details>`).join('')}<p>Videos remain with their publishers. Opening a lesson loads a YouTube player in privacy-enhanced mode. Press play to watch. Captions and availability depend on the publisher.</p></div></section>
       <section><h2>Design and development</h2><div>
         <article><h3>Project and authorship</h3>
         <p>The project follows the <a href="https://tsaweb.org/competitions/themes-and-problems?hspage=4&mspage=1">TSA high school Webmaster theme</a> and the <a href="https://www.pca-tsa.org/HS/HS%20-%20Webmaster.pdf">2027–2028 event guide and rating form</a>. The supplied screenshots of Swarm inspired the composition and color palette. All site graphics are rendered independently of those screenshots.</p>
         <p>OpenAI Codex generated the implementation, game, activities, explanations and practice questions with direction from the project requester. The airplane dataset, library log, prompts and classroom cases are invented teaching examples. The lab runs locally and does not contact an AI service.</p></article>
-        <article><h3>Software and graphics</h3><p>HTML, CSS and JavaScript modules use Canvas 2D for the particle field, rotating mesh, flight game and classifier plot. Browser storage keeps progress and motion preferences. A Node.js preview server supports GitHub Codespaces. No website builder, CMS or front-end framework is used.</p>
+        <article><h3>Software and graphics</h3><p>HTML, CSS and JavaScript modules use Canvas 2D for the particle field, rotating mesh, original aircraft and flight environment and classifier plot. Browser storage keeps progress and motion preferences. A Node.js preview server supports GitHub Codespaces. No website builder, CMS or front-end framework is used.</p>
         <p><a href="https://github.com/vercel/geist-font">Geist</a> by the Geist Project Authors · <a href="assets/OFL.txt">SIL Open Font License 1.1</a>.</p>
         <p><a href="https://github.com/phosphor-icons/core">Phosphor Icons</a>, including the intersecting circles mark · <a href="assets/PHOSPHOR.txt">MIT license</a>.</p></article>
       </div></section>

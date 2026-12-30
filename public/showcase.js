@@ -48,13 +48,14 @@ const examples = {
 const subjects = Object.keys(examples)
 const questions = [
   ['Lessons','Where should I start?', 'If AI is new to you, start with <a href="#/learn/foundations/1">What makes a system learn?</a> Then try sorting paper planes in the AI Lab. You can also jump straight to any of the 15 lessons.'],
-  ['Lessons','Do I need to know how to code?', 'No. You’ll experiment with examples, diagrams and short questions. Look up unfamiliar terms in the <a href="#/glossary">AI glossary</a>.'],
+  ['Lessons','Do I need to know how to code?', 'No. You’ll experiment with examples, diagrams and short questions. Look up unfamiliar terms in the <button class="study-term" data-open-glossary aria-haspopup="dialog">AI glossary</button>.'],
   ['Lessons','What if I get a check wrong?', 'Read the hint, revisit the example and try again. Mistakes cost no XP. Answer all three checks correctly to complete a lesson.'],
   ['AI Lab','What can I try in the AI Lab?', 'The <a href="#/lab">four activities</a> let you classify paper airplanes, build a study prompt, compare claims with evidence and explore how a model predicts the next word.'],
   ['AI Lab','Does copying a prompt send it to a chatbot?', 'No. Copying places the example on your clipboard. Use it only with a tool your teacher allows, leave out personal information and check the response against your class materials.'],
-  ['Game','How do I steer in Signal Run?', 'Choose a mission in <a href="#/game">Signal Run</a>. Use the arrow keys, A and D, or the lane buttons. Collect blue diamonds, avoid red triangles and reach each gate in the lane with the correct answer.'],
+  ['Game','How do I steer in Signal Run?', 'Choose a mission in <a href="#/game">Signal Run</a>. Use the arrow keys, A and D, or the lane buttons. Collect crystals, avoid red hazards and reach each gate in the lane with the correct answer.'],
+  ['Game','How do I upgrade an aircraft?', 'Earn flight credits from crystals and correct answers. Open Shop, choose Upgrades, then select your aircraft. Check the price and confirm. Once installed, its power activates on gates 1, 4, 7 and every third gate after that.'],
   ['Game','Can I play without a timer?', 'Yes. Select Step by step under Flight speed before starting. You decide when to move forward. On a keyboard, press Space to advance and Enter to continue after feedback.'],
-  ['Progress','How do I earn XP and badges?', 'Each completed lesson earns 10 XP. Finish all five lessons in a module for its badge. In each of the three missions, clear at least three of four gates in one flight to earn a flight badge and 20 XP. Each reward counts once.'],
+  ['Progress','How do I earn XP and badges?', 'Each completed lesson earns 10 XP. Finish all five lessons in a module for its badge. In each of the three missions, clear at least three gates in a four-question sector to earn a flight badge and 20 XP. Each reward counts once.'],
   ['Progress','Where is my progress saved?', '<a href="#/progress">My progress</a> shows your results in this browser on this device. Clearing site data removes those records. If your browser blocks storage, progress may disappear on reload.'],
   ['Progress','Can I replay a mission to improve my score?', 'Yes. Your best flight score can improve even after you earn the mission badge. Flight points and XP are separate, so another run won’t add the same 20 XP again.']
 ]

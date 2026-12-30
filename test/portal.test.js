@@ -6,7 +6,8 @@ import * as pages from '../public/pages.js'
 import { glossary, sources } from '../public/resources.js'
 import { renderLab, predict, labTokenCounts } from '../public/lab.js'
 import { videos } from '../public/videos.js'
-import { missions, readRecords, gameBadges, gameXP, arcadePage } from '../public/arcade.js'
+import { missions, readRecords, gameBadges, gameXP, readFleet } from '../public/fleet.js'
+import {arcadePage} from '../public/hangar.js'
 
 const tools=['classifier','prompt','evidence','tokens']
 
@@ -66,7 +67,7 @@ test('every portal destination resolves with one main heading and no broken loca
   const done=new Set()
   const entries=new Map([
     ['#/',pages.homepage(done)],['#/modules',pages.catalog(done)],['#/progress',pages.progressPage(done)],
-    ['#/glossary',pages.glossaryPage()],['#/references',pages.referencesPage()],['#/lab',pages.labPage()],
+    ['#/references',pages.referencesPage()],['#/lab',pages.labPage()],
     ['#/game',pages.gamePage(readRecords(null))]
   ])
   for(const tool of tools)entries.set('#/lab/'+tool,pages.labPage(tool))
@@ -123,18 +124,19 @@ test('token predictions count context, repeats and removed samples without cross
 test('all flight missions have distinct answer lanes, explanations and a valid review lesson',()=>{
   assert.equal(missions.length,3)
   assert.equal(new Set(missions.map(m=>m.badge)).size,3)
-  const view=arcadePage(readRecords(null))
+  const view=arcadePage(readRecords(null),readFleet(null))
   assert.doesNotMatch(view,/undefined|\[object Object\]/)
-  assert.equal((view.match(/data-lane="/g)||[]).length,3)
+  assert.match(view,/Garage/)
+  assert.match(view,/Shop/)
   assert.match(view,/untimed/i)
   for(const m of missions){
     assert.ok(path.includes(m.route),m.route)
-    assert.ok(view.includes(m.name) && view.includes(m.badge))
-    assert.equal(m.rounds.length,6)
+    assert.ok(view.includes(m.name) && m.badge)
+    assert.equal(m.rounds.length,9)
     assert.equal(new Set(m.rounds.map(([question])=>question)).size,m.rounds.length)
     for(const [question,choices,correct,why] of m.rounds){
-      assert.equal(choices.length,3)
-      assert.equal(new Set(choices).size,3)
+      assert.equal(choices.length,4)
+      assert.equal(new Set(choices).size,4)
       assert.ok(question && choices[correct] && why)
     }
   }
@@ -143,7 +145,7 @@ test('all flight missions have distinct answer lanes, explanations and a valid r
 test('mission records recover safely and award 20 XP once per cleared mission',()=>{
   const empty=missions.map(()=>({best:0,gates:0}))
   for(const raw of [null,'broken','{}','[]','[null]'])assert.deepEqual(readRecords(raw),empty)
-  const bad=[{best:-1,gates:-1},{best:'20',gates:1.5},{best:10000,gates:5}]
+  const bad=[{best:-1,gates:-1},{best:'20',gates:1.5},{best:1.5,gates:5}]
   assert.deepEqual(readRecords(JSON.stringify(bad)),empty)
   const records=readRecords('[{"best":200,"gates":2},{"best":300,"gates":3},{"best":400,"gates":4}]')
   assert.equal(gameBadges(records),2)

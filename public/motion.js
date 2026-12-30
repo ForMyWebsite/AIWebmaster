@@ -3,7 +3,9 @@ const { sin, cos, exp, PI, sqrt, abs, max, min } = Math
 const clamp = (n, lower = 0, upper = 1) => min(upper, max(n, lower))
 const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
 let paused = preference.matches
-try { paused ||= localStorage.getItem('synapse.motion') === 'off' } catch {}
+let reduced=false
+try { reduced=localStorage.getItem('synapse.reduce') === 'yes' } catch {}
+paused ||= reduced
 let destroy
 let phase = 0
 function randomStream(seed) {
@@ -184,7 +186,33 @@ function sphere(ctx,w,h) {
   }
 }
 
-export function mountMotion(toggle) {
+function planet(ctx,w,h){
+  const rand=randomStream(601), r=Math.min(w*.388,h*1.12)
+  const dots=Array.from({length:Math.round(Math.min(38000,w*26))},()=>{
+    const v=rand(),a=rand()*Math.PI*2
+    return [v,Math.sqrt(1-v*v),a,rand()]
+  })
+  return (t,p)=>{
+    ctx.clearRect(0,0,w,h)
+    const center=h*.53+r,tilt=.33+p.dy*.24
+    const speed=t*.097+p.dx*.29
+    for(const [v,radius,a,shine] of dots){
+      const u=radius*sin(a+speed),z=radius*cos(a+speed)
+      const front=z*cos(tilt)+v*sin(tilt)
+      if(front<=0)continue
+      const x=w*.5+r*u,y=center-r*(v*cos(tilt)-z*sin(tilt))
+      if(y>h+3)continue
+      const band=(.5+.5*cos(a*6+8*v+2.8*sin(12*v+3*a+t*.3)))**6
+      const glow=band*shine+exp(-((x-p.x)**2+(y-p.y)**2)/7500)*p.force
+      const size=(1.1+shine*1.6+glow*1.9)*clamp(r/390,.63,1.25)
+      ctx.globalAlpha=clamp(.42+shine*.48+glow*.8)
+      ctx.fillStyle=glow>.84?'#9aefff':glow>.48?'#368bff':shine>.75?'#154gad':'#020d2c'
+      ctx.fillRect(x,y,size,size)
+    }
+    ctx.globalAlpha=1
+  }
+}
+export function mountMotion() {
   destroy?.()
   const items = [...document.querySelectorAll('[data-field]')].map(c => {
     const focus = c.parentElement
@@ -201,7 +229,8 @@ export function mountMotion(toggle) {
       c.width=Math.round(w*dpr)
       c.height=Math.round(h*dpr)
       ctx.scale(dpr,dpr)
-      renderer=c.dataset.field==='sphere'?sphere(ctx,w,h):ridge(ctx,w,h,c.dataset.field==='mini')
+      renderer=c.dataset.field==='sphere'?sphere(ctx,w,h):
+        c.dataset.field==='planet'?planet(ctx,w,h):ridge(ctx,w,h,false)
       render()
     })
     ro.observe(c)
@@ -229,8 +258,18 @@ export function mountMotion(toggle) {
       },
       scroll(){
         const ref=focus.getBoundingClientRect()
-        const shift=c.dataset.field==='sphere' ? clamp((innerHeight*.54-ref.top-ref.height*.5)*.095,-40,40) : clamp(-ref.top*.18,0,130)
-        c.style.transform='translate3d(0,'+(paused?0:shift)+'px,0)'
+        const banner=c.dataset.field==='banner'
+        const scroll=paused?0:clamp(-ref.top/ref.height)
+        const shift=c.dataset.field==='sphere'||c.dataset.field==='planet'
+          ?clamp((innerHeight*.5-ref.top-ref.height*.5)*.115,-48,48)
+          :ref.height*scroll*(banner?.36:.19)
+        c.style.transform='translate3d(0,'+(paused?0:shift)+'px,0) scale('+(banner?1+scroll*.22:1)+')'
+        if(banner){
+          const copy=focus.querySelector('.banner-inner')
+          copy.style.transform='translate3d(0,'+scroll*ref.height*.16+'px,0)'
+          copy.style.opacity=clamp(1-scroll*1.5)
+          c.style.opacity=.94-scroll*.78
+        }
       },
       close(){
         ro.disconnect()
@@ -252,16 +291,20 @@ export function mountMotion(toggle) {
     frame=requestAnimationFrame(loop)
   }
   const scroll=()=>items.forEach(item=>item.scroll())
+  const setting=document.querySelector('#reduce')
   function refresh() {
     cancelAnimationFrame(frame)
     if(!paused)frame=requestAnimationFrame(loop)
     scroll()
-    toggle(paused)
+    document.documentElement.classList.toggle('still',paused)
+    setting.checked=paused
+    setting.disabled=preference.matches
   }
-  function followOS(){
-    paused=preference.matches
-    try{paused ||= localStorage.getItem('synapse.motion')==='off'}catch{}
-    refresh()
+  function followOS(){paused=preference.matches||reduced;refresh()}
+  setting.onchange=()=>{
+    reduced=setting.checked
+    try{localStorage.setItem('synapse.reduce',reduced?'yes':'no')}catch{}
+    followOS()
   }
   preference.addEventListener('change',followOS)
   window.addEventListener('scroll',scroll,{passive:true})
@@ -271,10 +314,5 @@ export function mountMotion(toggle) {
     items.forEach(item=>item.close())
     window.removeEventListener('scroll',scroll)
     preference.removeEventListener('change',followOS)
-  }
-  return ()=>{
-    paused=!paused
-    try{localStorage.setItem('synapse.motion',paused?'off':'on')}catch{}
-    refresh()
   }
 }

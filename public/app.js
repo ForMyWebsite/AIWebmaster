@@ -1,56 +1,105 @@
 import { modules, loadProgress, lessonKey } from './course.js'
 import { bindLab } from './lab.js'
 import { mountMotion } from './motion.js'
+import { bindArcade, readRecords } from './arcade.js'
+import { bindHome, bindBoard } from './explore.js'
 import { icon } from './icons.js'
 import { routes, header, footer, homepage, catalog, lessonPage, checkResult, labPage,
-  glossaryPage, bindGlossary, progressPage, referencesPage, notFound } from './pages.js'
+  glossaryPage, bindGlossary, progressPage, referencesPage, notFound, gamePage, askQuestion, bindCatalog } from './pages.js'
 
 const main=document.querySelector('main')
 const topbar=document.querySelector('header')
 document.querySelector('footer').innerHTML=footer
 const key='synapse.lessons.v1'
 const storageError=()=>{document.querySelector('#storage-note').textContent='Browser storage is unavailable. Changes will only last until you reload.'}
-let done=new Set()
+const gameKey='synapse.flights.v1'
+let done=new Set(), records=readRecords(null), unmountGame
 try {
   done=loadProgress(localStorage.getItem(key))
+  records=readRecords(localStorage.getItem(gameKey))
   localStorage.setItem(key,JSON.stringify([...done]))
 } catch {storageError()}
 function save(){
   try{localStorage.setItem(key,JSON.stringify([...done]))}catch{storageError()}
 }
+function saveGame(){
+  try{localStorage.setItem(gameKey,JSON.stringify(records))}catch{storageError()}
+}
 function bindLesson(m,i){
   const form=main.querySelector('#check')
   const lesson=m.lessons[i]
-  const feedback=form.querySelector('#feedback')
-  form.addEventListener('change',()=>{feedback.textContent=''})
+  const id=lessonKey(m,i)
+  let current=0
+  const loadVideo=main.querySelector('[data-video]')
+  loadVideo.onclick=()=>{
+    const player=document.createElement('iframe')
+    player.title=main.querySelector('.lesson-video h2').textContent
+    player.referrerPolicy='strict-origin-when-cross-origin'
+    player.allow='encrypted-media; picture-in-picture; fullscreen'
+    player.allowFullscreen=true
+    player.src='https://www.youtube-nocookie.com/embed/'+loadVideo.dataset.video+'?cc_lang_pref=en&cc_load_policy=1&rel=0'
+    loadVideo.replaceWith(player)
+    player.focus({preventScroll:true})
+  }
+  form.addEventListener('change',()=>{form.querySelector('#feedback').textContent=''})
   form.onsubmit=e=>{
     e.preventDefault()
-    if(Number(new FormData(form).get('choice'))!==lesson.answer){
-      feedback.textContent='Try again. '+lesson.hint
+    const feedback=form.querySelector('#feedback')
+    const q=lesson.questions[current]
+    if(form.querySelector('fieldset').disabled)return
+    if(Number(new FormData(form).get('choice'))!==q.answer){
+      feedback.textContent='Try again. '+q.hint
       feedback.className='hint'
       return
     }
-    const id=lessonKey(m,i)
-    const fresh=!done.has(id)
-    done.add(id)
-    save()
-    const current=main.querySelector('.lesson-link[aria-current="step"] .ordinal')
-    if(current)current.outerHTML=icon('check-circle-fill','passed')+'<span class="sr-only">Complete</span>'
-    form.querySelector('button').hidden=true
+    form.querySelector('button[type=submit]').hidden=true
     form.querySelector('fieldset').disabled=true
-    form.querySelector('.meta').textContent='Quick check  /  Completed'
     feedback.className='correct'
-    feedback.innerHTML=checkResult(m,i,done,fresh)
-    feedback.querySelector('a').focus({preventScroll:true})
+    if(current<lesson.questions.length-1){
+      feedback.innerHTML=`<h3>${icon('check-circle-fill')}Correct</h3><p>${q.why}</p>
+        <div class="actions"><button type="button" class="btn blue">Next question ${icon('caret-right')}</button></div>`
+      const next=feedback.querySelector('button')
+      next.onclick=()=>{
+        current++
+        form.innerHTML=askQuestion(lesson,current,done.has(id))
+        form.querySelector('legend').focus({preventScroll:true})
+        form.scrollIntoView({block:'center'})
+      }
+      next.focus({preventScroll:true})
+    }else{
+      const fresh=!done.has(id)
+      done.add(id)
+      save()
+      const marker=main.querySelector('.lesson-link[aria-current="step"] .ordinal')
+      if(marker)marker.outerHTML=icon('check-circle-fill','passed')+'<span class="sr-only">Complete</span>'
+      form.querySelector('.meta').textContent='3 of 3 correct  /  Lesson complete'
+      feedback.innerHTML=checkResult(m,i,done,fresh)
+      feedback.querySelector('a').focus({preventScroll:true})
+    }
     feedback.scrollIntoView({block:'nearest'})
   }
 }
+function bindReferences(){
+  const input=main.querySelector('#source-search')
+  const items=[...main.querySelectorAll('#source-list article')]
+  input.oninput=()=>{
+    let count=0
+    const query=input.value.toLowerCase().trim()
+    items.forEach(el=>{
+      el.hidden=!el.textContent.toLowerCase().includes(query)
+      if(!el.hidden)count++
+    })
+    main.querySelector('#source-count').textContent=count?count+' of '+items.length+' sources':'No matches. Try another topic.'
+  }
+  input.oninput()
+}
 function bindProgress(){
+  bindBoard(main,done)
   const modal=main.querySelector('dialog')
   main.querySelector('#reset').onclick=()=>modal.showModal()
   modal.onclose=()=>{
     if(modal.returnValue==='reset'){
-      done.clear(); save(); render()
+      done.clear(); records=readRecords(null);save();saveGame();render()
     }
   }
 }
@@ -89,23 +138,36 @@ document.addEventListener('focusin',e=>{
   if(!topbar.contains(e.target)&&topbar.classList.contains('open'))menuOpen(false)
 })
 function render(first=false) {
+  unmountGame?.();unmountGame=null
   const parts=location.hash.replace(/^#\/?/,'').split('/')
   let page=parts[0]||'home'
   const section=modules.find(m=>m.id===parts[1])
   const index=Number(parts[2])-1
-  const labValid=['classifier','prompt','evidence',undefined].includes(parts[1])
+  const labValid=['classifier','prompt','evidence','tokens',undefined].includes(parts[1])
   let view,bind
-  if(parts.length>(page==='learn'?3:page==='lab'?2:1))page='missing'
+  if(parts.length>(page==='learn'?3:['game','lab'].includes(page)?2:1))page='missing'
   switch(page){
-    case 'home':view=homepage(done);break
-    case 'modules':view=catalog(done);break
+    case 'home':view=homepage(done,records);bind=()=>bindHome(main);break
+    case 'modules':view=catalog(done);bind=()=>bindCatalog(main);break
     case 'learn':
       if(section?.lessons[index]){view=lessonPage(section,index,done);bind=()=>bindLesson(section,index)}
       break
     case 'lab':if(labValid){view=labPage(parts[1]);bind=()=>bindLab(main)} break
+    case 'game':
+      if(parts[1]===undefined||/^[123]$/.test(parts[1])){
+        view=gamePage(records)
+        bind=()=>{
+          unmountGame=bindArcade(main,records,saveGame)
+          if(parts[1]){
+            main.querySelector('#mission').value=String(Number(parts[1])-1)
+            main.querySelector('#mission').onchange()
+          }
+        }
+      }
+      break
     case 'glossary':view=glossaryPage();bind=()=>bindGlossary(main);break
-    case 'progress':view=progressPage(done);bind=bindProgress;break
-    case 'references':view=referencesPage();break
+    case 'progress':view=progressPage(done,records);bind=bindProgress;break
+    case 'references':view=referencesPage();bind=bindReferences;break
   }
   topbar.classList.remove('open')
   topbar.innerHTML=header(page)
@@ -115,20 +177,16 @@ function render(first=false) {
   const description=main.querySelector('.hero p, .banner p, .intro')
   if(description)document.querySelector('meta[name="description"]').content=description.textContent
   if(!first){window.scrollTo(0,0);main.focus({preventScroll:true})}
+  mountMotion()
   bind?.()
-  const pause=main.querySelector('.pause')
-  pause.onclick=mountMotion(paused=>{
-    const text=paused?'Play motion':'Pause motion'
-    pause.title=text
-    pause.setAttribute('aria-label',text)
-    pause.innerHTML=icon(paused?'play-fill':'pause-fill')
-  })
 }
 window.addEventListener('storage',e=>{
-  if(e.key===key||e.key===null){
-    done=loadProgress(e.newValue)
-    if(['home','progress','modules'].includes(main.dataset.page))render(true)
-  }
+  if(e.key===key||e.key===null)done=loadProgress(e.newValue)
+  else if(e.key===gameKey){
+    records.splice(0,records.length,...readRecords(e.newValue))
+  }else return
+  if(e.key===null)records=readRecords(null)
+  if(['home','progress','modules'].includes(main.dataset.page))render(true)
 })
 window.addEventListener('hashchange',()=>render())
 render(true)

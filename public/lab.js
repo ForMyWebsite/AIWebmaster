@@ -40,11 +40,21 @@ function classifier() {
         <div class="lab-result" role="status" aria-atomic="true">
           <h3>Prediction <strong id="lab-label"></strong></h3>
           <p id="lab-votes"></p>
+          <div class="lab-meter" aria-hidden="true"><span id="lab-vote-bar"></span></div>
+          <p id="lab-rival"></p>
         </div>
       </div>
       <figure>
-        <canvas width="960" height="960" id="lab-chart" aria-label="Paper airplane measurements. Exact values are listed in Training data." role="img"></canvas>
+        <div class="lab-plot">
+          <canvas width="960" height="960" id="lab-regions" aria-hidden="true"></canvas>
+          <canvas width="960" height="960" id="lab-chart" aria-label="Paper airplane measurements. Exact values are listed in Training data." role="img"></canvas>
+        </div>
         <figcaption>Tap the plot or use the sliders to move your plane. White lines show which neighbors vote.</figcaption>
+        <div class="lab-options">
+          <label><input type="checkbox" id="lab-show-map">Map all predictions</label>
+          <button class="lab-light" type="button" id="lab-restart">Reset plane</button>
+        </div>
+        <p id="lab-map-key" hidden></p>
       </figure>
     </div>
     <p class="lab-tip">Try a 12 cm wingspan and an 18 cm body. Switch from three voters to one. A single unusual example can change the prediction.</p>
@@ -129,6 +139,30 @@ function bindClassifier(lab) {
   const span = lab.querySelector('#lab-span')
   const length = lab.querySelector('#lab-length')
   const canvas = lab.querySelector('#lab-chart')
+  const map = lab.querySelector('#lab-regions')
+  const show = lab.querySelector('#lab-show-map')
+  const key = lab.querySelector('#lab-map-key')
+  if (!canvas.getContext('2d') || !map.getContext('2d')) {
+    canvas.hidden = map.hidden = true
+    show.disabled = true
+    lab.querySelector('figcaption').textContent = 'The chart is unavailable here. Use the sliders to change your plane and open Training data below for exact distances.'
+  }
+  let mappedK
+  function mapRegions(k) {
+    // Each cell is one attainable slider position. Only k changes this map.
+    const ctx = map.getContext('2d')
+    if (!ctx) return
+    ctx.setTransform(2, 0, 0, 2, 0, 0)
+    let darts = 0
+    for (let x = 1; x <= 30; x++) for (let y = 1; y <= 30; y++) {
+      const dart = predict(x, y, k).label === 'Dart'
+      if (dart) darts++
+      ctx.fillStyle = dart ? '#08605d' : '#204db8'
+      ctx.fillRect(origin + unit * x - 6, bottom - unit * y - 6, 12, 12)
+    }
+    key.textContent = `Of 900 possible planes, ${darts} are labeled dart (teal) and ${900 - darts} glider (blue). Switch the vote size to see the boundary move.`
+    mappedK = k
+  }
   function update() {
     const k = Number(lab.querySelector('input[name=neighbors]:checked').value)
     const result = predict(span.valueAsNumber, length.valueAsNumber, k)
@@ -140,6 +174,13 @@ function bindClassifier(lab) {
     lab.querySelector('#lab-votes').textContent = k === 1
       ? 'The closest example alone decides the label.'
       : `${result.votes} of the 3 nearest examples voted for this label.`
+    const otherK = k === 1 ? 3 : 1
+    const other = predict(span.valueAsNumber, length.valueAsNumber, otherK)
+    lab.querySelector('#lab-rival').textContent = `With ${otherK === 1 ? 'one voter' : 'three voters'}, the label ${result.label === other.label ? 'stays' : 'changes to'} “${other.label}.”`
+    lab.querySelector('#lab-vote-bar').style.transform = `scaleX(${result.votes / k})`
+    if (show.checked && mappedK !== k) mapRegions(k)
+    map.classList.toggle('lab-map-visible', show.checked)
+    key.hidden = !show.checked
     lab.querySelector('#lab-samples').innerHTML = result.sorted.map((p, i) =>
       `<tr><th scope="row">${p.label}</th><td>${p.x}</td><td>${p.y}</td><td>${p.distance.toFixed(2)}</td><td>${i < k ? 'Yes' : 'No'}</td></tr>`
     ).join('')
@@ -154,6 +195,13 @@ function bindClassifier(lab) {
     length.value = Math.round(y)
     update()
   })
+  lab.querySelector('#lab-restart').onclick = () => {
+    span.value = 12
+    length.value = 18
+    lab.querySelector('input[name=neighbors][value="3"]').checked = true
+    show.checked = false
+    update()
+  }
   lab.addEventListener('input', update)
   update()
 }
@@ -186,12 +234,23 @@ function promptBuilder() {
             `<label><input type="radio" name="method" value="${i}" ${i === 0 ? 'checked' : ''}>${name}</label>`
           ).join('')}</div>
         </fieldset>
+        <fieldset class="lab-control">
+          <legend>Add a study constraint</legend>
+          <div class="lab-options">
+            <label><input type="checkbox" id="lab-notes">Use only my notes</label>
+            <label><input type="checkbox" id="lab-brief">Keep replies brief</label>
+          </div>
+        </fieldset>
       </div>
       <div class="lab-preview">
         <h3>Your prompt</h3>
         <p class="lab-copy" id="lab-copy" tabindex="0"></p>
         <button type="button" id="lab-clipboard">Copy prompt</button>
         <p role="status" id="lab-feedback"></p>
+        <details>
+          <summary>Compare the three methods</summary>
+          ${methods.map(([name, text]) => `<p class="lab-compare"><strong>${name}</strong><br>${text}</p>`).join('')}
+        </details>
       </div>
     </div>
     <p class="lab-tip">Before pasting, check your teacher’s AI policy and remove personal details. Compare any answer with your class materials.</p>`
@@ -203,18 +262,28 @@ function bindPrompt(lab) {
   const preview = lab.querySelector('#lab-copy')
   const button = lab.querySelector('#lab-clipboard')
   const feedback = lab.querySelector('#lab-feedback')
-  function update() {
+  function update(event) {
     const method = lab.querySelector('input[name=method]:checked').value
     const subject = topic.value.trim()
     const question = goal.value.trim()
+    const notes = lab.querySelector('#lab-notes').checked
+    const brief = lab.querySelector('#lab-brief').checked
     for (const [input, message] of [[topic, 'Enter a topic.'], [goal, 'Add a study question or goal.']]) {
       const error = !input.value.trim()
       input.setAttribute('aria-invalid', String(error))
       lab.querySelector('#' + input.id + '-error').textContent = error ? message : ''
     }
     button.disabled = !subject || !question
-    preview.textContent = button.disabled ? 'Fill in both fields to build your prompt.' :
-      `I’m studying ${subject}. Here’s what I’m working on.\n\n${question}\n\n${methods[method][1]}\n\nFlag anything uncertain and suggest what I should check in my textbook.`
+    const parts = [
+      `I’m studying ${subject}. Here’s what I’m working on.`,
+      question,
+      methods[method][1],
+      notes ? 'Ask for my study notes before starting. Use only those notes and flag any gaps.' : 'Flag anything uncertain and suggest what I should check in my textbook.',
+      brief ? 'Keep each reply under 50 words.' : ''
+    ]
+    preview.textContent = button.disabled ? 'Fill in both fields to build your prompt.' : parts.filter(Boolean).join('\n\n')
+    lab.querySelectorAll('.lab-compare').forEach((p, i) => p.classList.toggle('lab-chosen', i === Number(method)))
+    if (event?.target.matches('input[type=radio], input[type=checkbox]')) labFlash(preview)
     feedback.textContent = button.disabled ? 'Your prompt needs a topic and a goal.' :
       question.split(/\s+/).length < 4 ? 'Try naming a specific step or idea that confuses you.' :
       'The prompt asks you to do the thinking. Can you explain the answer without looking it up?'
@@ -224,7 +293,10 @@ function bindPrompt(lab) {
     const text = preview.textContent
     try {
       await navigator.clipboard.writeText(text)
-      if (text === preview.textContent) feedback.textContent = 'Prompt copied to your clipboard.'
+      if (text === preview.textContent) {
+        feedback.textContent = 'Prompt copied to your clipboard.'
+        labFlash(feedback)
+      }
     } catch {
       if (text !== preview.textContent || !preview.isConnected) return
       preview.focus()
@@ -246,22 +318,48 @@ const claims = [
 ]
 const judgments = ['Supported', 'Contradicted', 'Not enough evidence']
 
-function evidence() {
+function labFlash(element) {
+  if (!element.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    document.documentElement.classList.contains('still')) return
+  element.animate([{ color: '#65dcff', transform: 'translateY(2px)' }, { transform: 'translateY(0)' }], { duration: 220, easing: 'ease-out' })
+}
+
+const labRecords = [
+  {
+    title: 'Study session log',
+    lines: ['Tuesday, 3–4 p.m. · 12 visits', 'Thursday, 3–4 p.m. · 20 visits', 'Staff put out new review sheets on Thursday. We counted every entry, including repeat visits.'],
+    claims,
+    takeaway: 'Visits rose from 12 to 20, while the cause remains unknown.'
+  },
+  {
+    title: 'Club survey',
+    lines: ['The robotics club asked 24 of its members how they would prefer to learn a new skill.', '11 chose a workshop, 9 chose a video and 4 chose a book. Each student chose once.'],
+    claims: [
+      ['Most students at this school want workshops.', 2, 'Only robotics club members responded. Other students may have different preferences.'],
+      ['More than half of respondents chose a workshop.', 1, 'Half of 24 is 12. A workshop got the most votes, but only 11.'],
+      ['Two more members chose a workshop than a video.', 0, 'Eleven minus nine is two. Both counts come from the same survey.']
+    ],
+    takeaway: 'Workshops were the most popular choice among the 24 club members surveyed.'
+  }
+]
+
+function evidence(record = labRecords[0]) {
   return `
     <div class="lab-grid lab-evidence">
       <div>
         <h2>Check the claims</h2>
-        <p>Read the fictional school library log. Which parts of the sample AI summary can you defend using only this source?</p>
+        <p>Read this fictional school record. Which parts of the sample AI summary can you defend using only this source?</p>
+        <div class="lab-actions" aria-label="Choose a source" role="group">
+          ${labRecords.map((r, i) => `<button type="button" class="lab-light" data-record="${i}" aria-pressed="${r === record}">${r.title}</button>`).join('')}
+        </div>
         <div class="lab-result">
-          <h3>Study session log</h3>
-          <p>Tuesday, 3–4 p.m. · 12 visits</p>
-          <p>Thursday, 3–4 p.m. · 20 visits</p>
-          <p>Staff put out new review sheets on Thursday. We counted every entry, including repeat visits.</p>
+          <h3>${record.title}</h3>
+          ${record.lines.map(line => `<p>${line}</p>`).join('')}
         </div>
       </div>
       <div>
         <h3>Sample AI summary</h3>
-        ${claims.map(([claim], i) => `
+        ${record.claims.map(([claim], i) => `
           <fieldset class="lab-control">
             <legend>“${claim}”</legend>
             <div class="lab-options">${judgments.map((answer, j) =>
@@ -269,35 +367,212 @@ function evidence() {
             ).join('')}</div>
             <p class="lab-explain" role="status"></p>
           </fieldset>`).join('')}
+        <div class="lab-meter" aria-hidden="true"><span id="lab-correct"></span></div>
         <p id="lab-score" role="status">Choose a verdict for each claim.</p>
+        <button type="button" class="lab-light" id="lab-retry" disabled>Try again</button>
       </div>
     </div>`
 }
 
 function bindEvidence(lab) {
-  const fields = [...lab.querySelectorAll('fieldset')]
-  lab.addEventListener('change', () => {
+  let record = labRecords[0]
+  const answers = labRecords.map(() => [])
+  function update() {
+    const fields = [...lab.querySelectorAll('fieldset')]
     let correct = 0
     fields.forEach((field, i) => {
       const choice = field.querySelector('input:checked')
       if (!choice) return
-      const [, answer, why] = claims[i]
+      answers[labRecords.indexOf(record)][i] = choice.value
+      const [, answer, why] = record.claims[i]
       const match = Number(choice.value) === answer
       if (match) correct++
       const explanation = field.querySelector('.lab-explain')
       const text = (match ? 'Correct. ' : 'Try again. ') + why
-      if (explanation.textContent !== text) explanation.textContent = text
+      if (explanation.textContent !== text) {
+        explanation.textContent = text
+        explanation.classList.toggle('lab-right', match)
+        labFlash(explanation)
+      }
     })
-    lab.querySelector('#lab-score').textContent = correct === claims.length
-      ? 'All three correct. A defensible summary would say that visits rose from 12 to 20, while the cause remains unknown.'
-      : `${correct} of ${claims.length} correct. You can change any verdict.`
+    lab.querySelector('#lab-retry').disabled = !lab.querySelector('input:checked')
+    lab.querySelector('#lab-correct').style.transform = `scaleX(${correct / record.claims.length})`
+    lab.querySelector('#lab-score').textContent = correct === record.claims.length
+      ? 'All three correct. ' + record.takeaway
+      : `${correct} of ${record.claims.length} correct. You can change any verdict.`
+  }
+  lab.addEventListener('change', update)
+  lab.addEventListener('click', event => {
+    const target = event.target.closest('[data-record], #lab-retry')
+    if (!target) return
+    const retry = target.id === 'lab-retry'
+    const index = retry ? labRecords.indexOf(record) : Number(target.dataset.record)
+    record = labRecords[index]
+    if (retry) answers[index] = []
+    lab.querySelector('.lab-evidence').outerHTML = evidence(record)
+    answers[index].forEach((selection, i) => {
+      lab.querySelector(`input[name="claim-${i}"][value="${selection}"]`).checked = true
+    })
+    if (answers[index].length) update()
+    lab.querySelector(retry ? 'input' : '[aria-pressed=true]').focus({ preventScroll: !retry })
   })
+}
+
+// Ten original sentences. Each word is one token, and no sequence crosses
+// a sentence boundary. Every continuation is counted, including repeats.
+const labCorpus = [
+  'We track birds at dawn', 'We track birds at noon', 'We track birds near water',
+  'We track stars at night', 'We track clouds at dawn',
+  'Teams track clouds at noon', 'Teams track clouds in winter', 'Teams track clouds from space',
+  'Teams track clouds near mountains', 'Teams track stars in winter'
+]
+
+export function labTokenCounts(words, examples, depth) {
+  const context = words.slice(-depth)
+  const counts = new Map()
+  for (const sentence of examples) {
+    const tokens = sentence.trim().split(/\s+/)
+    for (let i = context.length; i < tokens.length; i++) {
+      if (!context.every((word, j) => word === tokens[i - context.length + j])) continue
+      counts.set(tokens[i], (counts.get(tokens[i]) || 0) + 1)
+    }
+  }
+  return counts
+}
+
+function labTokenView() {
+  return `
+    <div class="lab-grid lab-tokens">
+      <div>
+        <h2>What comes next?</h2>
+        <p>Each word is one token in this tiny language model. It counts what followed the highlighted words in ten example sentences.</p>
+        <fieldset class="lab-control">
+          <legend>Opening words</legend>
+          <div class="lab-options">
+            <label><input type="radio" name="lab-start" value="We" checked>We track</label>
+            <label><input type="radio" name="lab-start" value="Teams">Teams track</label>
+          </div>
+        </fieldset>
+        <fieldset class="lab-control">
+          <legend>How much context can the model see?</legend>
+          <div class="lab-options">
+            <label><input type="radio" name="lab-depth" value="1">Last word</label>
+            <label><input type="radio" name="lab-depth" value="2" checked>Last two words</label>
+          </div>
+        </fieldset>
+        <p class="lab-tip">Switch to one word. Now both openings end in “track,” so both get the same predictions. What changes if you remove a training example?</p>
+      </div>
+      <div>
+        <h3>Build your sentence</h3>
+        <p id="lab-sequence" aria-live="polite"></p>
+        <div class="lab-actions">
+          <button class="lab-light" type="button" id="lab-sample">Sample next word</button>
+          <button class="lab-light" type="button" id="lab-undo">Undo</button>
+          <button class="lab-light" type="button" id="lab-reset">Reset</button>
+        </div>
+        <p id="lab-counts" role="status"></p>
+        <div id="lab-probabilities"></div>
+      </div>
+    </div>
+    <details class="lab-corpus">
+      <summary>Inspect and change training examples <span id="lab-enabled"></span></summary>
+      <p>Turn sentences on or off to retrain the model. Highlighted words match its current context. The next word in each matching line contributes one vote.</p>
+      <div class="lab-lines">
+        ${labCorpus.map((line, i) => `<label><input type="checkbox" value="${i}" checked><span>${line}</span></label>`).join('')}
+      </div>
+      <button type="button" class="lab-light" id="lab-all">Include all examples</button>
+    </details>
+    <p class="lab-tip">This is an n-gram model. It divides each word’s vote count by the total number of matches. Sampling uses those probabilities. A common word is more likely to appear, but you can also pick a rare one yourself.</p>`
+}
+
+function bindLabTokens(lab) {
+  const q = selector => lab.querySelector(selector)
+  const switches = [...lab.querySelectorAll('.lab-lines input')]
+  const sequence = q('#lab-sequence')
+  const bars = q('#lab-probabilities')
+  const sample = q('#lab-sample')
+  const undo = q('#lab-undo')
+  let words = ['We', 'track']
+  let pool = []
+
+  function update() {
+    const depth = Number(q('input[name=lab-depth]:checked').value)
+    const active = labCorpus.filter((_, i) => switches[i].checked)
+    const counts = labTokenCounts(words, active, depth)
+    const options = [...counts].sort((a, b) => b[1] - a[1])
+    pool = options.flatMap(([word, count]) => Array(count).fill(word))
+    const total = pool.length
+    const complete = words.length === 5
+    const prefix = words.slice(0, -depth).join(' ')
+    const context = words.slice(-depth).join(' ')
+    // All words come exclusively from the fixed local corpus.
+    sequence.innerHTML = complete ? words.join(' ') + '.' : `${prefix} <mark>${context}</mark> …`
+    q('#lab-enabled').textContent = `(${active.length} of ${labCorpus.length} active)`
+    q('#lab-all').disabled = active.length === labCorpus.length
+    switches.forEach((input, i) => {
+      const line = labCorpus[i]
+      const match = !complete && input.checked && line.includes(context + ' ')
+      input.nextElementSibling.innerHTML = match ? line.replace(context, `<mark>${context}</mark>`) : line
+    })
+    undo.disabled = words.length === 2
+    sample.disabled = complete || !total
+    let status = `Choose a next word from ${total} matching ${total === 1 ? 'example' : 'examples'}.`
+    if (!total) status = 'No matching examples. Change the context, undo a word or include more sentences below.'
+    if (complete) status = active.includes(words.join(' '))
+      ? 'Your sentence matches a training example. Undo a word to try another ending.'
+      : 'Your sentence combines familiar word sequences into a new line. Compare it with the training examples.'
+    q('#lab-counts').textContent = status
+    bars.innerHTML = complete ? '' : options.map(([word, count]) => `
+      <button type="button" class="lab-prob" data-next="${word}" aria-label="Choose ${word}, ${count} of ${total} matches, ${+(100 * count / total).toFixed(1)}%">
+        <strong>${word}</strong><span>${count} of ${total}</span><b>${+(100 * count / total).toFixed(1)}%</b>
+        <span class="lab-meter"><span style="width:${100 * count / total}%"></span></span>
+      </button>`).join('')
+  }
+
+  function append(word, moveFocus) {
+    if (!pool.includes(word) || words.length >= 5) return
+    words.push(word)
+    update()
+    labFlash(sequence)
+    if (moveFocus || sample.disabled) (bars.firstElementChild || undo).focus()
+  }
+
+  bars.onclick = event => {
+    const button = event.target.closest('[data-next]')
+    if (button) append(button.dataset.next, true)
+  }
+  sample.onclick = () => append(pool[Math.floor(Math.random() * pool.length)], false)
+  undo.onclick = () => {
+    if (words.length > 2) words.pop()
+    update()
+    if (undo.disabled) (sample.disabled ? q('#lab-reset') : sample).focus({preventScroll:true})
+  }
+  function includeAll() {
+    switches.forEach(box => { box.checked = true })
+    update()
+  }
+  q('#lab-all').onclick = () => {
+    includeAll()
+    q('.lab-corpus summary').focus({preventScroll:true})
+  }
+  q('#lab-reset').onclick = () => {
+    q('input[name=lab-start][value="We"]').checked = true
+    q('input[name=lab-depth][value="2"]').checked = true
+    words = ['We', 'track']
+    includeAll()
+  }
+  lab.onchange = event => {
+    if (event.target.name === 'lab-start') words = [event.target.value, 'track']
+    update()
+  }
+  update()
 }
 
 const activities = [
   ['classifier', 'Classifier', classifier, bindClassifier],
   ['prompt', 'Prompt builder', promptBuilder, bindPrompt],
-  ['evidence', 'Evidence check', evidence, bindEvidence]
+  ['evidence', 'Evidence check', evidence, bindEvidence],
+  ['tokens', 'Token predictor', labTokenView, bindLabTokens]
 ]
 
 export function renderLab(tool = 'classifier') {

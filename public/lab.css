@@ -209,13 +209,134 @@
   margin-top: 1.5rem;
   color: #a6caff;
 }
+.lab-actions, .lab-options:has(#lab-show-map) {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin-top: 1.1rem;
+}
+.lab-shell .lab-light {
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  border-radius: 5px;
+  border: 1px solid #506382;
+  color: #f2f5ff;
+  background: #101a2c;
+  min-height: 2.8rem;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.94rem;
+}
+.lab-shell .lab-light[aria-pressed=true], .lab-shell #lab-sample {
+  background: #244cde;
+  color: #fff;
+  border-color: #7d9cff;
+}
+.lab-shell .lab-light:hover:enabled, .lab-prob:hover {
+  background: #163979;
+  border-color: #a3c1ff;
+}
+.lab-shell button:disabled { cursor: default; opacity: 0.55; }
+.lab-plot { display: grid; }
+.lab-plot canvas { grid-area: 1 / 1; min-width: 0; }
+#lab-regions { opacity: 0; pointer-events: none; }
+#lab-regions.lab-map-visible { opacity: 0.77; }
+#lab-chart { position: relative; }
+.lab-meter {
+  display: block;
+  width: 100%;
+  margin-top: 0.85rem;
+  border-radius: 2px;
+  overflow: hidden;
+  height: 0.36rem;
+  background: #25344f;
+}
+.lab-meter > span {
+  display: block;
+  height: 100%;
+  background: #5482ff;
+  border-radius: inherit;
+  transform-origin: left;
+}
+#lab-vote-bar { background: #75a1ff; }
+#lab-correct { transform: scaleX(0); background: #5cddd4; }
+#lab-rival { font-size: 0.94rem; }
+.lab-preview .lab-compare { padding-left: 0.9rem; border-left: 2px solid #32425f; }
+.lab-preview .lab-chosen { border-color: #6ce9dc; color: #fff; }
+.lab-evidence .lab-explain { color: #ffcf92; }
+.lab-evidence .lab-right { color: #81e8df; }
+.lab-evidence .lab-meter { margin-top: 1.5rem; }
+.lab-evidence #lab-retry, .lab-corpus #lab-all { margin-top: 1rem; }
+.lab-shell mark {
+  background: #153c8a;
+  border-bottom: 1px solid #82acff;
+  color: white;
+}
+#lab-sequence {
+  padding: 1rem 0;
+  font-size: clamp(1.35rem, 2.25vw, 2rem);
+  letter-spacing: -0.04em;
+  line-height: 1.5;
+  border-block: 1px solid var(--lab-line);
+  color: #eef3ff;
+  margin-top: 1.15rem;
+}
+#lab-counts { margin-top: 1.7rem; }
+.lab-prob {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(5ch, 3.9rem);
+  gap: 0.45rem 1rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.8rem;
+  margin-top: 0.55rem;
+  border: 1px solid #304563;
+  border-radius: 5px;
+  background: #091322;
+  font-variant-numeric: tabular-nums;
+  align-items: baseline;
+  color: #bfccde;
+  font-size: 0.94rem;
+}
+.lab-prob strong { font-weight: 500; font-size: 1.1rem; color: white; }
+.lab-prob b { text-align: right; color: #9fcfff; font-weight: 500; }
+.lab-prob .lab-meter { margin: 0; grid-column: 1 / -1; height: 0.52rem; }
+.lab-prob:hover .lab-meter > span { background: #75e5e1; }
+.lab-shell .lab-corpus { border-top: 1px solid var(--lab-line); margin-top: 2.2rem; }
+.lab-corpus summary { padding-top: 1.35rem; }
+.lab-lines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.2rem 1.5rem;
+  margin-top: 1rem;
+}
+.lab-lines label {
+  display: flex;
+  min-height: 2.9rem;
+  border-bottom: 1px solid var(--lab-line);
+  align-items: center;
+  gap: 0.8rem;
+  cursor: pointer;
+}
+.lab-lines input { width: 1.1rem; height: 1.1rem; accent-color: #345ff7; flex: none; }
+.lab-lines input:not(:checked) + span { color: #97a6c1; text-decoration: line-through; }
+.lab-lines label:hover { background: #0c1c36; }
+@keyframes lab-predict { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.still) body .lab-shell :is(button, .lab-options label, .lab-meter > span, #lab-regions, .lab-compare) {
+    transition: background-color 140ms, color 140ms, border-color 140ms, opacity 200ms, transform 220ms ease-out;
+  }
+  html:not(.still) body .lab-prob .lab-meter > span {
+    animation: lab-predict 240ms cubic-bezier(.18,.67,.32,1) both;
+  }
+}
 @media (max-width: 53rem) {
   .lab-grid { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 33rem) {
+@media (max-width: 42rem) {
+  .lab-lines { grid-template-columns: minmax(0, 1fr); }
   .lab-nav {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.4rem;
   }
   .lab-nav a {

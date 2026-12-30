@@ -19,7 +19,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': mime[extname(file.pathname)],
       'Cache-Control': file.pathname.endsWith('.woff2') ? 'public, max-age=86400' : 'no-cache',
-      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer'
+      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin'
     }).end(data)
   } catch {
     res.writeHead(404, {'Content-Type':'text/html; charset=utf-8'}).end(await readFile(new URL('404.html',base)))

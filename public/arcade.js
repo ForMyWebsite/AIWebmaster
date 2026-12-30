@@ -74,8 +74,22 @@ export function bindArcade(root,records,saveRecord){
   const scene=flightRenderer(find('.track canvas'))
   const speed=find('#speed'), mission=find('#mission'),launch=find('#launch'),abort=find('#abort')
   const buttons=[...section.querySelectorAll('[data-lane]')]
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('still')
+  let reduced=document.documentElement.classList.contains('still')
+  let timedSpeed=speed.value
   if(reduced)speed.value='0'
+  const preference=new MutationObserver(()=>{
+    const next=document.documentElement.classList.contains('still')
+    if(next===reduced)return
+    reduced=next
+    if(reduced){
+      timedSpeed=speed.value
+      speed.value='0'
+      boost=0
+      s.ship=s.lane
+    }else if(s.mode!=='flying'&&s.mode!=='feedback')speed.value=timedSpeed
+    configure(s.mode)
+  })
+  preference.observe(document.documentElement,{attributes:true,attributeFilter:['class']})
   const s={lane:1,ship:1,mode:'ready',distance:0,items:[],correct:0}
   let q,deck,round=0,points=0,gates=0,combo=0,runningTime=0,last=0,frame,visible=false,boost=0,record
   const observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting})
@@ -109,11 +123,15 @@ export function bindArcade(root,records,saveRecord){
     radar.textContent=upcoming?(upcoming.hazard?'Avoid the red triangle':'Collect the cyan diamond')+' · '+laneNames[upcoming.lane]+' lane':'Choose the correct answer lane before the gate.'
     radar.dataset.kind=upcoming?.hazard?'danger':'safe'
   }
+  function resetDistance(){
+    s.distance=boost=0
+    find('.distance i').style.transform='scaleX(0)'
+  }
   function startGate(){
     round++
     q=deck.shift()
     s.correct=q[2]
-    s.distance=boost=0
+    resetDistance()
     s.items=[.28,.52,.74].map((at,i)=>({at,lane:Math.floor(Math.random()*3),hazard:i===1,done:false}))
     configure('flying')
     find('#task').textContent=q[0]
@@ -130,7 +148,8 @@ export function bindArcade(root,records,saveRecord){
   }
   function reset(){
     points=gates=round=combo=0
-    s.distance=boost=0;s.items=[]
+    resetDistance()
+    s.items=[]
     configure('ready')
     steer(1)
     buttons.forEach((b,i)=>{
@@ -223,7 +242,7 @@ export function bindArcade(root,records,saveRecord){
   function keydown(e){
     if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select'))return
     const key=e.key.toLowerCase()
-    if(!section.contains(document.activeElement)&&s.mode!=='flying')return
+    if(!section.contains(document.activeElement))return
     if(['a','arrowleft'].includes(key))steer(s.lane-1)
     else if(['d','arrowright'].includes(key))steer(s.lane+1)
     else if(['1','2','3'].includes(key))steer(Number(key)-1)
@@ -241,5 +260,5 @@ export function bindArcade(root,records,saveRecord){
   reset()
   document.addEventListener('keydown',keydown)
   frame=requestAnimationFrame(tick)
-  return ()=>{observer.disconnect();scene?.destroy();cancelAnimationFrame(frame);document.removeEventListener('keydown',keydown)}
+  return ()=>{observer.disconnect();preference.disconnect();scene?.destroy();cancelAnimationFrame(frame);document.removeEventListener('keydown',keydown)}
 }

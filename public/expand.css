@@ -32,7 +32,7 @@ footer nav{gap:clamp(.8rem,1.8vw,2.2rem)}
 .predict-demo h2{font-weight:430;font-size:clamp(2.4rem,4.2vw,4.65rem);line-height:1.05}
 .predict-demo p,.demo-grid p,.play-now p,.flash p,.study-board p,.results>p{margin-top:1.1rem;font-size:1.07rem;line-height:1.6;color:#afc9ee}
 .predict-demo .text-link{margin-top:1rem}
-.distribution{min-width:0;background:#0c0e15;border:1px solid #282d3c;padding:1.3rem;border-radius:14px;box-shadow:inset 0 0 0 3px #13151c}
+.distribution{container-type:inline-size;min-width:0;background:#0c0e15;border:1px solid #282d3c;padding:1.3rem;border-radius:14px;box-shadow:inset 0 0 0 3px #13151c}
 .distribution h3{font-size:1.18rem;margin:.15rem 0 1.15rem}
 .samples{background:#181b25;display:flex;gap:.25rem;padding:.24rem;border-radius:6px}
 .samples button{font-size:.89rem;min-height:2.65rem;padding:.38rem .3rem;flex:1;color:#b7bbcc;border-radius:4px}
@@ -47,6 +47,9 @@ footer nav{gap:clamp(.8rem,1.8vw,2.2rem)}
  background:repeating-linear-gradient(0deg,#2c4bed 0,#375dff .83rem,transparent .83rem,transparent 1rem);transform-origin:bottom;animation:rise .42s ease-out both}
 .histogram button:hover .bins,.histogram button[aria-pressed=true] .bins{background:repeating-linear-gradient(0deg,#4ea7ff 0,#9addff .83rem,transparent .83rem,transparent 1rem)}
 .histogram button[aria-pressed=true] span:last-child{text-decoration:underline;text-underline-offset:.2rem;color:white}
+@container (max-width: 30rem){
+  .histogram button span:last-child{writing-mode:vertical-rl;transform:rotate(180deg);height:3.75rem;text-align:end}
+}
 .prediction-stat{border-top:1px solid var(--line);padding-top:1rem;margin-top:1.2rem;color:var(--light);font-size:.94rem}
 @keyframes rise{from{transform:scaleY(.04)}to{transform:scaleY(1)}}
 .demo-grid{display:grid;grid-template-columns:1fr 1fr}
@@ -85,7 +88,13 @@ footer nav{gap:clamp(.8rem,1.8vw,2.2rem)}
 .flash .meta{font-size:.91rem;display:block;margin-bottom:.7rem}
 .flash .actions{flex-shrink:0}
 .flash p{max-width:38rem;margin-top:.7rem}
+.path-planner{border-inline:1px solid #fff2;padding:clamp(2.3rem,5vw,5rem) clamp(.65rem,3vw,3.25rem)}
+.planner-nav,.board-links{display:flex;align-items:center;gap:.6rem 1.5rem;flex-wrap:wrap;justify-content:space-between}
+.planner-nav{margin-bottom:1.75rem;padding-inline:.5rem}
+.planner-nav h2{font-size:clamp(2rem,3.4vw,3.65rem);font-weight:430;letter-spacing:-.05em}
 .study-board{gap:0;align-items:stretch;margin:0 0 3.5rem;border:1px solid #283142;background:#080b11;border-radius:.7rem;overflow:hidden}
+.path-planner .study-board{margin:0}
+.board-links{margin-top:1.8rem;border-top:1px solid #293243;padding-top:1rem;gap:.1rem .85rem;font-size:.95rem}
 .board-switch{padding:1.5rem 1rem;background:#101319;min-width:15.5rem;border-right:1px solid #232b3c}
 .board-switch .meta{color:#d5ddf3;margin:.3rem .7rem 1.5rem}
 .board-switch button{text-align:left;width:100%;min-height:3rem;font-size:.96rem;gap:.6rem;color:#becce4;padding:.6rem;border-radius:.35rem}
@@ -156,7 +165,6 @@ footer nav{gap:clamp(.8rem,1.8vw,2.2rem)}
   .distribution .completion{font-size:1.2rem}
   .histogram{height:12rem}
   .histogram button{font-size:.76rem;gap:.25rem}
-  .histogram button span:last-child{writing-mode:vertical-rl;transform:rotate(180deg);height:3.6rem;text-align:end}
   .samples button{font-size:.83rem;padding:.25rem;line-height:1.2}
   .demo-grid{grid-template-columns:1fr}
   .demo-grid a{padding:1.35rem 1.15rem}

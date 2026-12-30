@@ -15,7 +15,7 @@ const samples=[
   ['At recess we',['play','run','talk','play','walk','run','rest','read','play','play','walk','run','talk','read','eat','play','run','play','play','meet']],
   ['In science we',['test','plan','build','measure','observe','measure','test','test','test','build','observe','measure','build','mix','test','plan','graph','graph','record','measure']]
 ]
-export function homeSections() {
+export function homeSections(done) {
   return `<section class="explore">
     <div class="wrap">
     <div class="predict-demo">
@@ -35,6 +35,13 @@ export function homeSections() {
     <div class="demo-grid">${demos.map(([id,symbol,title,summary])=>`<a href="#/lab/${id}">${icon(symbol)}
       <div><h3>${title}</h3><p>${summary}</p></div>${icon('caret-right')}</a>`).join('')}</div></div>
   </section>
+  <section class="path-planner wrap" aria-labelledby="planner-title">
+    <div class="planner-nav">
+      <h2 id="planner-title">Choose your next challenge</h2>
+      <a class="text-link" href="#/progress">All progress ${icon('caret-right')}</a>
+    </div>
+    ${lessonMap(done)}
+  </section>
   ${showcase()}
   <section class="play-now">
     <canvas aria-hidden="true" data-field="planet"></canvas>
@@ -45,8 +52,9 @@ export function homeSections() {
     </div>
   </section>`
 }
-export function bindHome(root){
+export function bindHome(root,done){
   bindShowcase(root)
+  bindBoard(root,done)
   const plot=root.querySelector('.histogram')
   function display(index){
     root.querySelectorAll('[data-corpus]').forEach((b,i)=>b.setAttribute('aria-pressed',index===i))
@@ -67,13 +75,18 @@ export function bindHome(root){
   root.querySelectorAll('[data-corpus]').forEach((b,i)=>b.onclick=()=>display(i))
   display(0)
 }
-export function dashboard(done,records){
+function lessonMap(done){
+  const next=modules.findIndex(m=>completed(m,done)<m.lessons.length)
+  const active=Math.max(next,0)
   return `<div class="study-board">
     <div class="board-switch">
       <div class="meta">Lesson map</div>
-      ${modules.map((m,i)=>`<button type="button" data-topic="${i}" aria-pressed="${i===0}">${icon(m.symbol)}${m.title}</button>`).join('')}
-    </div><div class="board-detail" aria-live="polite">${boardTopic(0,done)}</div>
-  </div>
+      ${modules.map((m,i)=>`<button type="button" data-topic="${i}" aria-pressed="${i===active}">${icon(m.symbol)}${m.title}</button>`).join('')}
+    </div><div class="board-detail" aria-live="polite">${boardTopic(active,done)}</div>
+  </div>`
+}
+export function dashboard(done,records){
+  return `${lessonMap(done)}
   <div class="results">
     <h2>Flight records</h2>
     <p>Clear three gates in a flight to earn 20 XP and the mission badge.</p>
@@ -90,10 +103,14 @@ function boardTopic(index,done){
     <div class="nodes">${m.lessons.map((lesson,i)=>{
        const id=lessonKey(m,i),passed=done.has(id)
        return `<a href="#/learn/${id}" class="${passed?'node-done':''}"><span>${passed?icon('check')+'<span class="sr-only">Complete</span>':i+1}</span>${lesson.name}</a>`
-    }).join('')}</div>`
+    }).join('')}</div>
+    <div class="board-links">
+      <a class="text-link" href="#/lab/${m.tool}">${icon('flask')}${m.link}</a>
+      <a class="text-link" href="#/game/${index+1}">${icon('play-fill')}Fly ${missions[index].name}</a>
+    </div>`
 }
 export function bindBoard(root,done){
-  const tabs=root.querySelectorAll('[data-topic]')
+  const tabs=root.querySelectorAll('.board-switch button')
   tabs.forEach((b,i)=>b.onclick=()=>{
     tabs.forEach((btn,j)=>btn.setAttribute('aria-pressed',j===i))
     root.querySelector('.board-detail').innerHTML=boardTopic(i,done)

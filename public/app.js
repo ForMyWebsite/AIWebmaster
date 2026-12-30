@@ -31,7 +31,14 @@ function bindLesson(m,i){
   const id=lessonKey(m,i)
   let current=0
   const loadVideo=main.querySelector('[data-video]')
-  loadVideo.onclick=()=>{
+  if(location.protocol==='file:'){
+    const note=main.querySelector('.lesson-video small')
+    const link=note.querySelector('a')
+    link.className='btn blue'
+    link.textContent='Watch on YouTube'
+    loadVideo.replaceWith(link)
+    note.textContent='This local copy opens videos in a new tab. Use the web preview for the embedded player.'
+  }else loadVideo.onclick=()=>{
     const player=document.createElement('iframe')
     player.title=main.querySelector('.lesson-video h2').textContent
     player.referrerPolicy='strict-origin-when-cross-origin'
@@ -147,7 +154,7 @@ function render(first=false) {
   let view,bind
   if(parts.length>(page==='learn'?3:['game','lab'].includes(page)?2:1))page='missing'
   switch(page){
-    case 'home':view=homepage(done,records);bind=()=>bindHome(main);break
+    case 'home':view=homepage(done,records);bind=()=>bindHome(main,done);break
     case 'modules':view=catalog(done);bind=()=>bindCatalog(main);break
     case 'learn':
       if(section?.lessons[index]){view=lessonPage(section,index,done);bind=()=>bindLesson(section,index)}

@@ -212,6 +212,78 @@ function planet(ctx,w,h){
     ctx.globalAlpha=1
   }
 }
+// A shared particle projector gives the activity banners different silhouettes.
+// Shape coordinates are computed once per resize. Only the camera and light move.
+function instrument(ctx,w,h,kind){
+  const buf=pointBuffer(ctx,w)
+  const rand=randomStream(347)
+  const narrow=matchMedia('(max-width:699px)').matches
+  const cx=w*(narrow?.54:.704), cy=h*(narrow?.376:.46)
+  const R=narrow?min(w*.21,h*.217):min(w*.202,h*.36)
+  const n=narrow?8500:20000
+  const points=new Float32Array(n*5)
+  for(let i=0;i<n;i++){
+    const u=i/n*PI*2
+    const v=rand()*2*PI
+    let x,y,z
+    if(kind==='lab'){
+      // A torus knot with an illuminated filament inside the tube.
+      const a=2*u,b=3*u,r=.75+.29*cos(b)+.13*cos(v)
+      x=r*cos(a);y=r*sin(a);z=.44*sin(b)+.14*sin(v)
+    }else if(kind==='game'){
+      // Staggered, rounded triangular gates following the flight path.
+      const angle=Math.floor(i/10)/(n/10)*PI*2
+      const r=.96+.15*cos(angle*3+PI/2)+.04*rand()
+      x=r*cos(angle);y=r*sin(angle);z=(i%10+rand()*.12)/10
+    }else if(kind==='progress'){
+      const ring=i%3, r=.88+.071*cos(v)
+      const a=ring*PI/3, s=r*sin(u)*.37+.03*sin(v)
+      x=r*cos(u)*cos(a)-s*sin(a);y=r*cos(u)*sin(a)+s*cos(a)
+      z=r*sin(u)*.93
+    }else{
+      // Sweeps of light across a folded ribbon.
+      const twist=kind==='glossary'?2:1
+      const r=.82+.32*cos(u*twist)*cos(v)
+      x=r*cos(u);y=r*sin(u);z=.51*sin(u*twist)*cos(v)
+    }
+    points.set([x,y,z,rand(),u],i*5)
+  }
+  return (t,p)=>{
+    buf.begin()
+    const flight=kind==='game'
+    const pitch=flight?0:.38+.23*sin(t*.41)+p.dy*.85
+    const roll=(flight?.055*sin(t*.35):-.75+t*.15)+p.dx*.64
+    const c=cos(roll),s=sin(roll),a=cos(pitch),b=sin(pitch)
+    for(let j=0;j<points.length;j+=5){
+      const x=points[j],y=points[j+1],z=points[j+2]
+      const noise=points[j+3],u=points[j+4]
+      const depth=flight?(z+t*.086)%1:(.5+.46*(z*a+y*b))
+      const scale=R*(flight?.085+1.39*depth**2:.86+.27*depth)
+      const v=y*a-z*b
+      let px=cx+(x*c-v*s)*scale,py=cy+(v*c+x*s)*scale
+      const dx=px-p.x,dy=py-p.y
+      const heat=p.force*exp(-(dx*dx+dy*dy)/8500)
+      px+=dx*heat*.38
+      py+=dy*heat*.38
+      const light=(.5+.5*cos(u*3-t*1.08+z*2))**5
+      const power=clamp(.55*light+.4*depth+.29*noise+heat)
+      const fade=flight?min(1,depth*3,(1-depth)*8):.25+depth*.73
+      const size=(.72+noise*.91+light*.6+heat)*clamp(R/170,.65,1.25)
+      buf.point(px,py,size,clamp(fade*(.13+.3*noise+.38*light+heat)),8+115*power**5,55+157*power**2)
+    }
+    buf.commit()
+  }
+}
+
+function fieldRenderer(ctx,w,h,type,page){
+  if(type==='sphere')return sphere(ctx,w,h)
+  if(type==='planet')return planet(ctx,w,h)
+  if(type==='banner' && ['lab','game','progress','glossary','references'].includes(page)){
+    return instrument(ctx,w,h,page)
+  }
+  return ridge(ctx,w,h,false)
+}
+
 export function mountMotion() {
   destroy?.()
   const items = [...document.querySelectorAll('[data-field]')].map(c => {
@@ -229,8 +301,7 @@ export function mountMotion() {
       c.width=Math.round(w*dpr)
       c.height=Math.round(h*dpr)
       ctx.scale(dpr,dpr)
-      renderer=c.dataset.field==='sphere'?sphere(ctx,w,h):
-        c.dataset.field==='planet'?planet(ctx,w,h):ridge(ctx,w,h,false)
+      renderer=fieldRenderer(ctx,w,h,c.dataset.field,c.closest('main').dataset.page)
       render()
     })
     ro.observe(c)

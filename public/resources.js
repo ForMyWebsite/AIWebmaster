@@ -47,6 +47,7 @@ export const glossary = [
 ]
 
 export const sources = [
+  ['Daniel Jurafsky and James H. Martin', 'Speech and Language Processing, chapter 3 · N-gram Language Models', 'https://web.stanford.edu/~jurafsky/slp3/3.pdf', 'How to estimate next-word probabilities from counts, as in the classroom prediction chart and AI Lab.'],
   ['Google for Developers', 'What is Machine Learning?', 'https://developers.google.com/machine-learning/intro-to-ml/what-is-ml', 'How models learn from labeled examples, predict categories and generate content.'],
   ['scikit-learn', 'Nearest Neighbors', 'https://scikit-learn.org/stable/modules/neighbors.html', 'How the closest examples vote on a label in the paper airplane lab.'],
   ['Google for Developers', 'Introduction to Large Language Models', 'https://developers.google.com/machine-learning/crash-course/llm', 'How language models use context to estimate token probabilities.'],

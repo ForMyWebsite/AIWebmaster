@@ -68,7 +68,7 @@ export function homepage(done,records=readRecords(null)) {
         </a>
       </div>
     </div>
-  </section>${homeSections()}`
+  </section>${homeSections(done)}`
 }
 const moduleLink=(m,i,done,selected=false)=>{
   const key=lessonKey(m,i)

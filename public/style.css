@@ -37,7 +37,7 @@ p,dd{color:var(--light)}
 .icon svg{height:100%;width:100%}
 header,footer{background:#020305;position:relative;z-index:5}
 header{border-bottom:1px solid #ffffff23}
-.bar,.wordmark,nav,.utilities,.btn,.actions,.text-link,.kicker,.pause,#menu,.reset-row,.totals,.mini-score>div,.module-row,.lesson-link,.searchbox,.earned,.correct h3{display:flex;align-items:center}
+.bar,.wordmark,nav,.utilities,.btn,.actions,.text-link,.kicker,#menu,.reset-row,.totals,.mini-score>div,.module-row,.lesson-link,.searchbox,.earned,.correct h3{display:flex;align-items:center}
 .bar{width:var(--rail);min-height:var(--header);justify-content:space-between;gap:2rem}
 .wordmark{gap:.43rem;font-size:1.84rem;line-height:1;font-weight:535;letter-spacing:-.052em;padding-bottom:.16em}
 .wordmark img{width:1.34em;height:1.34em;transform:translateY(.055em)}
@@ -46,7 +46,7 @@ nav{gap:clamp(1.25rem,2.5vw,2.75rem)}
 .bar nav a:is(:hover,[aria-current]){color:#fff}
 header nav [aria-current]::after{content:"";position:absolute;bottom:-1px;height:2px;left:0;right:0;background:#4778ff}
 .utilities{gap:1rem}
-.btn,.icon,.text-link,.module-row,nav a,.lesson-link,.pause{transition:background-color .18s,color .18s,border-color .18s,box-shadow .18s,filter .18s}
+.btn,.icon,.text-link,.module-row,nav a,.lesson-link{transition:background-color .18s,color .18s,border-color .18s,box-shadow .18s,filter .18s}
 .btn{width:max-content;max-width:100%;justify-content:center;gap:.75rem;font-size:.98rem;letter-spacing:-.017em;font-weight:525;line-height:1.25;min-height:3.075rem;padding:.72rem 1.28rem;border-radius:.38rem;border:1px solid transparent}
 .blue{background:linear-gradient(180deg,#426bff,#1b43ed 58%,#1639cb);box-shadow:inset 0 1px 2px #fff3,0 4px 16px #01299e4f;border-color:#759fff;color:white}
 .btn:hover{filter:brightness(1.14)}
@@ -78,9 +78,6 @@ footer .bar nav a{min-height:2.75rem;font-size:.91rem}
 .hero h1{font-size:clamp(3.75rem,5.15vw,5.9rem);font-weight:425;line-height:1.04;letter-spacing:-.055em;text-wrap:initial}
 .hero p{font-size:clamp(1.1rem,1.29vw,1.35rem);letter-spacing:-.013em;max-width:29em;line-height:1.5;margin:1.1rem 0 1.55rem;color:#dfecff}
 .actions{gap:.8rem;flex-wrap:wrap}
-.pause{width:2.75rem;height:2.75rem;position:absolute;right:calc((100% - var(--wrap))/2);bottom:clamp(2.75rem,4.6vw,5rem);border-radius:50%;justify-content:center;border:1px solid #fff6;background:#00174457}
-.pause .icon{width:1rem;height:1rem}
-.pause:hover{background:#052463;border-color:white}
 .path-section{background:linear-gradient(180deg,#114cb6,#092864 18%,#020a1c 46%,var(--base) 78%)}
 .split{display:grid;grid-template-columns:1.14fr .86fr;gap:3.5%;min-height:35rem;align-items:center;padding-block:4rem 6.5rem;border-top:1px solid #eaf3ff44}
 .path-copy>p,.subject p,.banner p{font-size:1.075rem;line-height:1.55;margin-top:1rem;letter-spacing:-.019em}
@@ -112,7 +109,6 @@ progress::-moz-progress-bar{background:#679fff}
 .banner [data-field]{opacity:.67}
 .banner h1{max-width:78%;font-size:clamp(2.8rem,4.8vw,5.4rem);letter-spacing:-.058em;line-height:1.06}
 .banner p{color:#d5e4ff;max-width:min(34em,60%);text-wrap:pretty}
-.banner .pause{bottom:2.6rem}
 .banner .meta{margin-bottom:1rem;color:#b7d4ff}
 .content{padding-block:clamp(2.5rem,4.7vw,5rem) clamp(4rem,7.5vw,9rem);min-height:50vh}
 .content h2,dialog h2{font-size:clamp(1.8rem,2.5vw,2.7rem)}
@@ -190,7 +186,6 @@ dialog p{margin-block:1rem 1.65rem}
   .hero-copy{padding-block:6.3rem 2.5rem}
   .hero h1{font-size:clamp(3.75rem,4.75vw,4.8rem)}
   .hero p{font-size:1.105rem;margin:1rem 0 1.28rem}
-  .hero .pause{bottom:2.55rem}
   .hero .kicker{margin-bottom:1rem}
 }
 @media(max-width:1100px){
@@ -251,8 +246,6 @@ dialog p{margin-block:1rem 1.65rem}
   .hero p{font-size:1.025rem;max-width:29rem;margin:1rem 0 1.3rem}
   .actions{gap:.6rem}
   .hero .btn{padding:.78rem .83rem;font-size:.895rem;gap:.45rem;min-height:2.92rem}
-  .hero .pause{bottom:auto;top:1.25rem}
-  .pause{width:2.56rem;height:2.56rem}
   .split{padding-top:2.35rem}
   h2{font-size:2.1rem}
   .path-copy>p,.banner p,.subject p{font-size:1rem;margin-top:.7rem}
@@ -268,7 +261,6 @@ dialog p{margin-block:1rem 1.65rem}
   .banner .wrap{padding-block:4.5rem 1.8rem}
   .banner h1{font-size:clamp(2.24rem,8vw,2.8rem);max-width:100%}
   .banner p{max-width:100%}
-  .banner .pause{bottom:auto;top:1rem}
   .banner [data-field]{opacity:.5}
   .subject,.citations section,.filters,dl>div{grid-template-columns:1fr;gap:1.3rem}
   .filters{gap:1rem}

@@ -10,10 +10,10 @@ This map uses the supplied 2027–2028 high school Webmaster rating form. The th
 | --- | --- | --- |
 | Functional URL, go/no-go | Required | The app opens at the root of the public directory without authentication. A persistent public deployment and logged-out access test are still required. A Codespace can sleep or require login. |
 | Theme | ×2, 20 | The homepage states the audience. Three modules teach AI through familiar school scenarios. |
-| Theme challenges | ×3, 30 | Nine lessons cover foundations, practical techniques and responsible use. Three labs let students change model inputs, draft a prompt and evaluate evidence. Correct checks yield XP, badges and progress retained in the same browser. |
-| Content | ×2, 20 | Lessons use garden photos, study tasks and interviews. The glossary and eight learning sources support follow-up. Examples and data are identified as fictional. |
+| Theme challenges | ×3, 30 | Fifteen lessons with 45 knowledge checks cover foundations, practical techniques and responsible use. Four labs let students classify examples, draft a prompt, evaluate evidence and edit a training set. Three playable Signal Run missions draw from 18 questions. My progress shows up to 210 XP, six badges and personal flight records in this browser. |
+| Content | ×2, 20 | Lessons use garden photos, study tasks and interviews. The 45-term glossary, 20 learning sources and 15 optional videos with viewing questions support follow-up. Examples and data are identified as fictional. |
 | Layout and navigation | ×2, 20 | Common navigation and footer, deep links, lesson outline, direct lab links, focus states, mobile menu, skip link, resume action and search with reset. |
-| Graphics and color scheme | ×2, 20 | Real-time particle surface and mesh, local typography and icons, a labeled scatterplot with a table alternative, motion pause and reduced-motion support. |
+| Graphics and color scheme | ×2, 20 | Real-time particle surface and mesh, local typography and icons, a labeled scatterplot with a table alternative, a keyboard and touch flight game with an untimed mode, and system and page settings for reduced motion. |
 | Function and compatibility | ×1, 10 | See design-qa.md and test/portal.test.js. Recheck every route in current Chrome, Edge and Firefox after public deployment. |
 | Spelling and grammar | ×1, 10 | Content uses U.S. English. Proofread final team edits, external citations and form text before submitting. |
 | Reference page | ×1, 10 | References lists instructional sources, theme, software, design inspiration, art and license information. Both completed team PDFs are still missing. |
@@ -22,14 +22,14 @@ This map uses the supplied 2027–2028 high school Webmaster rating form. The th
 ## Work still required before entry
 
 1. Review the current TSA Honor Statement, full GenAI rules, event updates and Forms Appendix through the [TSA Student Member Site](https://tsamembership.registermychapter.com/members). The event permits GenAI subject to the general rules. Their full text and any state or local requirements were not supplied. Check what the team may retain. Verify current school-year creation, chapter eligibility and student contributions.
-2. Confirm all rights. Geist and Phosphor license notices ship with the assets. Keep those notices with all copies. Record permissions for anything added. Do not claim Codex output as student-created work.
+2. Confirm all rights. Geist and Phosphor license notices ship with the assets. Keep those notices with all copies. Check publisher permissions and school network access for each embedded video. Video files remain with the publishers. Record permissions for anything added. Do not claim Codex output as student-created work.
 3. Complete the official **Student Copyright Checklist** (PDF, up to one page) and **Resources and AI Reflection** (PDF, up to four pages). Use the official forms and actual team information. Review any public copies for inappropriate personal information. Never upload private records to the public repository.
 4. Put the approved PDFs in `public/documents/`. In `public/pages.js`, set `documents.copyright` to `'documents/copyright.pdf'` and `documents.reflection` to `'documents/reflection.pdf'` in the documents object. Run `npm test`. Check both links on References from a logged-out browser. Pending notices are deliberately visible until the files are linked.
 5. Publish the completed public directory on an always-available web server. Verify that one URL opens the main page and every linked resource works without special credentials. Check the official deadline and stop changing the entry after it. No competition entry has been submitted.
 
 ## Development record
 
-The requester supplied the learning brief, rubric screenshots, two visual references and quality standards. OpenAI Codex developed the initial implementation, source review, lesson copy, synthetic data, design, animation, tests and documentation. No student hours or independent student work are asserted. Team members should keep a separate, accurate record of their own contributions and decisions.
+The requester supplied the learning brief, rubric screenshots, two sets of visual references and quality standards. OpenAI Codex developed the implementation, source review, lesson copy, synthetic data, design, animation, tests and documentation. The second pass expanded the original nine lessons, added optional publisher-hosted videos, implemented a fourth lab and built the flight game and lesson map. No student hours or independent student work are asserted. Team members should keep a separate, accurate record of their own contributions and decisions.
 
 For the reflection, record which tools actually affected a decision, what alternatives the team considered, how students checked the results and what they changed. Describe concrete safeguards such as using invented datasets and withholding student inputs from external services. Explain the limits of browser-only progress and a nearest-neighbor model trained on a dozen examples.
 

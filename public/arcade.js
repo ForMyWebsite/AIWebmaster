@@ -126,6 +126,7 @@ export function bindArcade(main,records,fleet,save,mission=0){
   }
   function commit(){
     if(!s.started)return
+    records[mission].best=Math.max(records[mission].best,s.score)
     bankRun(fleet,s)
     save()
   }
@@ -180,7 +181,12 @@ export function bindArcade(main,records,fleet,save,mission=0){
   }
   function steer(lane){
     if(s.mode!=='flying')return
-    s.lane=Math.min(s.lanes-1,Math.max(0,lane))
+    let target=Math.min(s.lanes-1,Math.max(0,lane))
+    if(target===s.disabled&&s.items.every(item=>item.done)){
+      target+=target>s.lane?1:-1
+      if(target>=s.lanes||target<0)return
+    }
+    s.lane=target
     if(s.reduced||pace==='step')s.ship=s.lane
     for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>b.setAttribute('aria-pressed',s.lane===i))
   }
@@ -211,6 +217,10 @@ export function bindArcade(main,records,fleet,save,mission=0){
       b.classList.add('scanned')
       b.setAttribute('aria-label','Lane '+(i+1)+' · ruled out · '+s.options[i])
     }
+    if(s.items.every(item=>item.done)){
+      gates[i].disabled=laneBtns[i].disabled=true
+      if(s.lane===i)steer(i===0?1:i-1)
+    }
   }
   function notify(text,color){
     const el=find('#pickup')
@@ -231,6 +241,7 @@ export function bindArcade(main,records,fleet,save,mission=0){
       else if(i===s.lane)b.classList.add('wrong')
     })
     const panel=find('.air-feedback')
+    find('#pickup').textContent=''
     panel.hidden=false
     panel.classList.toggle('miss',!result.right)
     const bonus=result.fresh?missions[mission].badge+' earned · +20 XP':result.reward?'Sector cleared · +10 credits included':''
@@ -250,9 +261,9 @@ export function bindArcade(main,records,fleet,save,mission=0){
       if(event){
         scene?.burst(s.lane,event[1])
         notify(...event)
-        markScanner()
-        hud()
       }
+      markScanner()
+      hud()
     }
     if(s.distance>=1)resolve()
   }
@@ -286,7 +297,7 @@ export function bindArcade(main,records,fleet,save,mission=0){
     }else if(s.mode==='flying'){
       s.seconds+=dt
       s.speed+=(targetSpeed(s)-s.speed)*(1-Math.exp(-dt*1.25))
-      s.peak=Math.max(s.peak,s.speed)
+      if(pace!=='step')s.peak=Math.max(s.peak,rules[pace]/gateSeconds(s))
       if(pace!=='step')move(boost>s.distance?Math.min(boost-s.distance,dt*1.25):dt/gateSeconds(s))
     }else if(s.mode==='feedback'&&pace!=='step'&&(delay-=dt)<=0){
       advance()

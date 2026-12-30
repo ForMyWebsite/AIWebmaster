@@ -53,7 +53,7 @@ export const airframes=[
 ]
 export const abilities={
   shield:{name:'Shield',desc:'A force field blocks one hazard through this gate.'},
-  assist:{name:'Scanner',desc:'Cross out one wrong answer for this question. You can still fly in that lane.'},
+  assist:{name:'Scanner',desc:'Rule out one wrong answer. That lane closes after the last pickup.'},
   double:{name:'Double points',desc:'Double the points from a correct answer at this gate.'},
   magnet:{name:'Magnet',desc:'Pull in crystals from every lane through this gate.'},
   slow:{name:'Time shift',desc:'Slow the flight by 30% through this gate.'}

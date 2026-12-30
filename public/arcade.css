@@ -10,7 +10,8 @@
 .air-home::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#020718fc 0%,#03091dee 18%,#030c22c7 33%,transparent 64%),linear-gradient(0deg,#020618d6 0%,transparent 40%)}
 .air-home canvas{z-index:-2}
 .air-content{width:var(--wrap);margin:auto;min-height:max(36rem,var(--room));display:flex;flex-direction:column;align-items:start;justify-content:center;position:relative;padding-block:clamp(2.6rem,6vh,6rem)}
-.air-intro,.air-picker,.air-links{width:min(41%,34rem)}
+.air-intro{width:48%}
+.air-picker,.air-links{width:min(41%,34rem)}
 .air-logo{font-size:clamp(3rem,6.6vw,7rem);font-style:italic;font-weight:860;line-height:.96;letter-spacing:-.078em;text-transform:uppercase;text-wrap:nowrap;transform:skewX(-3deg);color:#7bdcff;margin-left:-.01em}
 .air-logo span{color:white}
 .air-intro p{margin-top:1.25rem;max-width:23em;color:#d2e4ff;font-size:clamp(1rem,1.4vw,1.3rem);line-height:1.45}
@@ -174,7 +175,7 @@
 }
 @media(max-width:699px){
   .air-home::before{background:linear-gradient(#02081780,transparent 26%,transparent 39%,#050f24da 56%,#040a18 78%)}
-  .air-content{width:91%;min-height:clamp(39rem,var(--room),52rem);padding-block:1.34rem .95rem;align-items:center}
+  .air-content{width:91%;min-height:clamp(35rem,var(--room),52rem);padding-block:1.34rem .95rem;align-items:center}
   .air-logo{font-size:clamp(2.3rem,9.6vw,3.3rem)}
   .air-intro{width:100%;margin-bottom:auto}
   .air-intro p{display:none}

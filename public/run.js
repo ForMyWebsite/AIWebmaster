@@ -17,8 +17,8 @@ export function newRun(fleet,index,pace,random=Math.random){
   return {
     ...loadout(fleet),index,pace,random,deck:[],missed:[],initialTitles:earnedTitles(fleet).map(t=>t[2]),
     mode:'countdown',score:0,credits:0,answers:0,hits:0,combo:0,sectorHits:0,shields:0,
-    distance:0,travel:0,seconds:0,speed:1,peak:1,lanes:3,lane:1,ship:1,items:[],powers:{},disabled:-1,
-    correct:-1,started:false,bonusXP:0,boxes:0,crystals:0,perfect:0,longest:0,banked:0,milestone:0
+    distance:0,travel:0,seconds:0,speed:1,peak:0,lanes:3,lane:1,ship:1,items:[],powers:{},disabled:-1,
+    correct:-1,started:false,bonusXP:0,boxes:0,crystals:0,perfect:0,longest:0,milestone:0
   }
 }
 

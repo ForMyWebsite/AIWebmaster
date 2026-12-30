@@ -116,6 +116,12 @@ function menuOpen(open) {
   menu.innerHTML=icon(open?'x':'list')
 }
 document.addEventListener('keydown',e=>{
+  const glossary=document.querySelector('#study-glossary[open]')
+  if(e.key==='Escape'&&glossary){
+    e.preventDefault()
+    glossary.close()
+    return
+  }
   if(e.key==='Escape'&&topbar.classList.contains('open')){
     menuOpen(false)
     topbar.querySelector('#menu').focus()
@@ -143,6 +149,7 @@ document.addEventListener('focusin',e=>{
   if(!topbar.contains(e.target)&&topbar.classList.contains('open'))menuOpen(false)
 })
 function render(first=false) {
+  document.querySelector('#study-glossary[open]')?.close()
   unmountGame?.();unmountGame=null
   const parts=location.hash.replace(/^#\/?/,'').split('/')
   let page=parts[0]||'home'

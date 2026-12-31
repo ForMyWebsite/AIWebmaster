@@ -101,7 +101,7 @@
 .flight-review p b{color:#fff}
 
 .air-flight{width:min(100%,112rem);margin:auto;height:var(--room);min-height:32rem;display:flex;flex-direction:column;outline:none;background:linear-gradient(#071224,#05122e);overflow:hidden}
-.air-hud{padding:.58rem 3.6%;gap:clamp(.75rem,2.6vw,3.4rem);border-bottom:1px solid #3c5687;font-size:clamp(.92rem,1.15vw,1.2rem)}
+.air-hud{padding:.58rem 3.6%;gap:clamp(.65rem,2vw,2.7rem);border-bottom:1px solid #3c5687;font-size:clamp(.92rem,1.15vw,1.2rem)}
 #air-score{color:white;margin-left:auto}
 #land{font-size:.92rem;border:1px solid #52698e;padding:.25rem .85rem;border-radius:.32rem;color:white;min-height:2.44rem}
 #land:hover{background:#293857}
@@ -123,14 +123,25 @@
 .air-answers button.right,#air-lanes .right{background:#01413d;box-shadow:0 0 0 2px #74face}
 .air-answers button.wrong,#air-lanes .wrong{background:#721c32;box-shadow:0 0 0 2px #ff7996}
 #pickup,.air-feedback{position:absolute;z-index:1;pointer-events:none;background:#020e23f5;text-align:center;box-shadow:0 6px 20px #010c253f}
-#pickup{top:62%;left:50%;transform:translate(-50%,0);font-weight:590;line-height:1.2;width:max-content;max-width:94%;padding:.4rem .85rem;border-radius:.25rem}
+#pickup{bottom:4%;left:50%;transform:translate(-50%,0);font-weight:590;line-height:1.2;width:max-content;max-width:94%;padding:.4rem .85rem;border-radius:.25rem}
 #pickup:empty{display:none}
 #countdown{position:absolute;inset:0;display:grid;place-items:center;color:white;pointer-events:none;text-shadow:0 5px 40px #001;line-height:1;font-size:clamp(4rem,8vw,9rem);font-weight:760;font-style:italic}
 .air-feedback{bottom:5%;margin-inline:auto;left:0;right:0;width:min(92%,42rem);padding:1.15rem;border:1px solid #388478;color:#70ffdb;border-radius:.55rem;font-size:clamp(1rem,1.25vw,1.35rem)}
 .air-feedback.miss{color:#ffa99f;border-color:#c55367}
 .air-feedback p{margin-top:.4rem;line-height:1.4;color:#e6efff;font-size:min(1em,1.1rem)}
 .air-feedback b{display:block;font-size:.9rem;margin:.28rem}
-.air-distance{height:4px;background:#2a4161}
+.gate-info{display:flex;gap:.8rem;align-items:center;white-space:nowrap;color:white}
+#gate-range{font-weight:580;color:#9befff;border-left:1px solid #51678e;padding-left:.85rem;min-width:9.7em}
+.gate-info.imminent #gate-range{color:#ffdf8a}
+.air-distance{position:relative;z-index:2;height:5px;background:#2a4161}
+.air-distance em{position:absolute;width:10px;height:10px;top:50%;background:#50efff;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 2px #091731}
+.air-distance em.box{background:#ffce68;transform:translate(-50%,-50%)}
+.air-distance em.hazard{background:#ff6274;width:14px;height:13px;transform:translate(-50%,-50%);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.air-distance em.passed{display:none}
+#item-range{display:inline-block;font-size:.92em;color:#e2eeff;white-space:nowrap}
+#item-range:not(:empty){padding-left:.69em;margin-left:.7em;border-left:1px solid #53678e}
+#item-range.warning{color:#ffb7b2}
+#air-lanes button.occupied{border-bottom:3px solid #8bf7ff}
 .air-distance i{display:block;height:100%;transform:scaleX(0);transform-origin:left;background:#56e2ff}
 .air-controls{justify-content:space-between;gap:.75rem 2rem;background:#050c1e;padding:1rem 3.6%}
 .air-guidance{flex:1;line-height:1.3}
@@ -159,6 +170,8 @@
   .air-record,.air-links button{font-size:.8rem}
   .bay-model{height:15rem}
   .air-answers button{font-size:clamp(.83rem,1.9vw,1rem)}
+  .gate-info{gap:.6rem}
+  #gate-range{font-size:.88rem;min-width:8.8em;padding-left:.5rem}
   .air-answers button b{display:none}
   .air-balance{top:1rem}
 }
@@ -182,7 +195,9 @@
   .bay-list small,.bay-tag{font-size:.82rem}
   .flight-numbers{grid-template-columns:repeat(2,1fr);margin-block:1rem}
   .flight-numbers>div{padding:.65rem .92rem}
-  .air-hud{padding:.39rem 3%;font-size:.82rem;gap:.74rem}
+  .air-hud{padding:.39rem 2%;font-size:.82rem;gap:.55rem}
+  .gate-info{gap:.36rem}
+  #gate-range{font-size:.79rem;min-width:0;padding-left:.36rem}
   #land{padding:.25rem .45rem;font-size:.85rem}
   .air-controls{gap:.75rem .5rem;padding:.65rem 3%;flex-wrap:wrap}
   .air-guidance{flex:1 0 100%;text-align:center;font-size:.94rem}
@@ -220,11 +235,16 @@
   .air-balance{font-size:.8rem}
   .bay-model{height:clamp(13.5rem,60vw,16rem)}
   .debrief .bay-top h2{font-size:clamp(1.1rem,5.6vw,1.36rem)}
-  .air-hud{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:.2rem .44rem;font-size:.8rem;line-height:1.23}
-  #land{grid-area:1/4/3/5}
+  .air-guidance{font-size:clamp(.77rem,3.6vw, .94rem)}
+  .air-hud{display:grid;grid-template-columns:auto auto auto auto auto;gap:.26rem .32rem;font-size:clamp(.75rem,3.55vw,.845rem);line-height:1.23}
+  .gate-info{grid-column:1/4;gap:.45rem}
+  #gate-range{font-size:inherit;min-width:0;padding-left:.45rem}
+  #land{grid-area:1/5/3/6}
   #air-score{margin:0}
-  #air-coins,#air-life{text-align:right}
-  #air-streak{grid-column:1}
+  #air-coins,#air-speed{text-align:right}
+  #air-life{grid-column:1}
+  #pickup{font-size:.85rem;padding:.25rem .5rem}
+  #item-range:not(:empty){padding-left:.44em;margin-left:.44em}
   .air-links button{font-size:.76rem}
   #camera{gap:.34rem}
   .bay-list button:has(.plane-thumb){gap:.47rem;padding:.47rem .48rem .47rem .2rem}
@@ -252,6 +272,7 @@
 @media(max-height:600px) and (orientation:landscape){
   .air-flight{min-height:17rem}
   .air-controls,.air-hud{padding-block:.3rem;flex-wrap:nowrap}
+  #item-range:not(:empty){display:block;padding:0;margin:0;border:0}
   .air-guidance{flex:1;font-size:.82rem}
   .air-guidance small{display:none}
   .air-task{padding-block:.45rem}

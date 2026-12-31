@@ -34,7 +34,7 @@ export function newRun(fleet,type='free',random=Math.random){
     lives:type==='ranked'?rules.missLimit:null,won:[],sectors:fleet.sectors.map(group=>group.slice()),
     topics:missions.map(()=>({answered:0,correct:0,points:0})),
     mode:'countdown',score:0,credits:0,answers:0,hits:0,combo:0,shields:0,
-    distance:0,travel:0,seconds:0,speed:1,peak:0,lanes:3,lane:1,ship:1,items:[],powers:{},disabled:-1,
+    distance:0,travel:0,runout:0,seconds:0,speed:1,peak:0,lanes:3,lane:1,ship:1,items:[],powers:{},disabled:-1,
     correct:-1,started:false,boxes:0,crystals:0,perfect:0,longest:0,milestone:0,
     camera:fleet.camera,pov:Number(fleet.camera==='cockpit'),turn:0,velocity:0,spin:0,
     fx:{shield:0,magnet:0,double:0,assist:0,slow:0},impact:0,shieldHit:0,pass:0,
@@ -59,6 +59,7 @@ export function startRound(s){
   s.why=why
   s.lesson=mission.route.split('/')[0]+'/'+lesson
   s.distance=0
+  s.gateRunout=s.runout
   s.disabled=-1
   s.powers={}
   s.expired=[]
@@ -99,13 +100,95 @@ export function gateSeconds(s){
   return rules.baseSeconds/(s.speed*s.slowdown)
 }
 
+// Speed increases exponentially towards the cap, as a function of kilometres.
+// Integrate that curve in both directions. Time shift eases the clock rate
+// towards 70%, so an estimate remains accurate while it engages or retracts.
+const timeShiftRate=7
+const clockRate=s=>s.powers.slow?.7:1
+function flightTime(s,dt){
+  const rate=clockRate(s)
+  return rate*dt-(s.slowdown-rate)*Math.expm1(-dt*timeShiftRate)/timeShiftRate
+}
+export function secondsTo(s,at=1){
+  const remaining=Math.max(0,at-s.distance)
+  if(!remaining)return 0
+  const {maxSpeed,speedRamp,baseSeconds}=rules
+  const required=baseSeconds*speedRamp/maxSpeed*
+    Math.log1p(maxSpeed/targetSpeed(s)*Math.expm1(remaining/speedRamp))
+  const rate=clockRate(s)
+  if(s.slowdown===rate)return required/rate
+  let time=required/rate
+  for(let i=0;i<3;i++){
+    const change=rate+(s.slowdown-rate)*Math.exp(-time*timeShiftRate)
+    time-=(flightTime(s,time)-required)/change
+  }
+  return time
+}
+
 export function advanceSpeed(s,dt){
+  const {maxSpeed,speedRamp,baseSeconds}=rules
+  const elapsed=flightTime(s,dt)
+  const distance=speedRamp*Math.log1p(targetSpeed(s)/maxSpeed*
+    Math.expm1(elapsed*maxSpeed/(baseSeconds*speedRamp)))
+  s.distance=Math.min(1,s.distance+distance)
+  s.travel=s.answers+s.distance
   s.speed=targetSpeed(s)
-  s.slowdown+=((s.powers.slow ? .7 : 1)-s.slowdown)*(1-Math.exp(-dt*7))
+  const rate=clockRate(s)
+  s.slowdown=rate+(s.slowdown-rate)*Math.exp(-dt*timeShiftRate)
   s.peak=Math.max(s.peak,s.speed*s.slowdown)
   s.kmh=Math.round(3600/gateSeconds(s))
-  s.distance=Math.min(1,s.distance+dt/gateSeconds(s))
-  s.travel=s.answers+s.distance
+}
+
+// A steering input sets a destination. The hull's center crossing a lane
+// divider determines its actual lane. Camera easing never changes this value.
+const occupiedLane=s=>Math.min(s.lanes-1,Math.max(0,Math.round(s.ship)))
+function flySideways(s,dt){
+  const rate=20, offset=s.ship-s.lane, decay=Math.exp(-rate*dt)
+  const impulse=s.velocity+rate*offset
+  s.ship=s.lane+(offset+impulse*dt)*decay
+  s.velocity=(s.velocity-rate*impulse*dt)*decay
+}
+
+export function approachInfo(s){
+  const lane=occupiedLane(s)
+  const range=at=>({
+    meters:Math.max(0,Math.ceil((at-s.distance)*1000-1e-8)),
+    seconds:secondsTo(s,at)
+  })
+  const item=s.items.find(item=>!item.done)
+  const next=item?{
+    ...range(item.at),type:item.type,lane:item.lane,aligned:lane===item.lane,
+    magnetic:!!(s.powers.magnet&&item.type==='crystal')
+  }:null
+  return {...range(1),lane,next}
+}
+
+// Split a frame at each crossing. A mid-frame pickup can change speed, and
+// steering may carry us across another divider before the frame ends.
+export function advanceFlight(s,dt,onItem=()=>{}){
+  if(s.mode!=='flying'||s.distance>=1)return false
+  while(dt>0){
+    const item=s.items.find(item=>!item.done)
+    const at=item?.at??1
+    const until=secondsTo(s,at)
+    const step=Math.min(dt,until)
+    flySideways(s,step)
+    advanceSpeed(s,step)
+    s.seconds+=step
+    dt-=step
+    if(step<until&&s.distance<at)return false
+    s.distance=at
+    s.travel=s.answers+at
+    const lane=occupiedLane(s)
+    if(!item){
+      s.lane=lane
+      s.velocity=0
+      return true
+    }
+    const event=takeItem(s,item,lane)
+    onItem(item,event)
+  }
+  return false
 }
 
 function addPoints(s,points){
@@ -118,10 +201,10 @@ function addPoints(s,points){
     s.milestone=tier
   }
 }
-export function takeItem(s,item){
+export function takeItem(s,item,lane=s.lane){
   if(item.done)return
   item.done=true
-  if(s.lane!==item.lane&&!(s.powers.magnet&&item.type==='crystal'))return
+  if(lane!==item.lane&&!(s.powers.magnet&&item.type==='crystal'))return
   if(item.type==='crystal'){
     s.credits+=2
     s.crystals++

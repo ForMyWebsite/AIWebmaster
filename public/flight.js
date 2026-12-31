@@ -1,3 +1,6 @@
+import { flightPath } from './flightPath.js'
+import { paintPickup } from './pickups.js'
+import { approachInfo } from './run.js'
 import { drawAircraft } from './aircraft.js'
 import { paintFlightDeck } from './cockpit.js'
 
@@ -11,7 +14,15 @@ export function flightRenderer(canvas) {
   const clamp=(x,a=0,b=1)=>min(b,max(a,x))
   const lerp=(a,b,t)=>a+(b-a)*t
   let w,h,dpr,sky,nightSky,clouds,skyline,glitter,lastScene
-  let g=ctx, deckSpeed=0, wakeX=0, wakeY=0, particles=[],pulses=[],laneCount=3,seed=109,reduced=false
+  let pathAtFrame,fromScreen
+  const targets=[]
+  function laneAt(x,y){
+    if(!pathAtFrame)return null
+    const point=fromScreen.transformPoint({x:x*dpr,y:y*dpr})
+    const item=targets.findLast(obj=>Math.hypot(point.x-obj.x,point.y-obj.y)<obj.radius)
+    return item?item.lane:pathAtFrame.laneAt(point.x,point.y)
+  }
+  let g=ctx, menuTravel=0, wakeX=0, wakeY=0, particles=[],pulses=[],laneCount=3,seed=109,reduced=false
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   function resize(){
     const ratio=min(window.devicePixelRatio||1,1.65)
@@ -267,25 +278,14 @@ export function flightRenderer(canvas) {
     }
   }
 
-  // A pinhole camera looks along the flight path. p is reciprocal depth
-  // relative to the plane. The horizon moves as the camera follows turns.
+  // Floor markings, towers and gates are anchored to the same kilometre axis.
   function runway(s,t,travel,menu,view){
-    const {pov,surge,offset,turn}=view
-    const count=s.lanes||3
-    const horizon=h*(menu?.552:.292-.026*pov+.01*surge)
-    const nearY=h*(.859-.096*pov)
-    const zoom=(1-.086*surge)
-    const stride=w/count*lerp(1.15,1.82,pov)*zoom
-    const follow=lerp(.24,1,pov)
-    const vanish=w*(.5+offset*(.095+.37*pov)-turn*.016)
-    const cx=w*.5-offset*count*stride*follow
-    const point=(lane,p,height=0)=>[
-      lerp(vanish,cx,p)+(lane-count*.5)*p*stride,
-      lerp(horizon,nearY,p)-height*p
-    ]
-    const eye=(s.ship??1)+.5
-    const origin=point(eye,1)
-    view.x=origin[0];view.y=origin[1]
+    const path=flightPath(w,h,s,view,menu)
+    const {count,horizon,nearY,stride,vanish,point,depthAt,eye,contact}=path
+    view.x=contact[0];view.y=contact[1]
+    view.size=path.size
+    view.interceptY=path.interceptY
+    const current=view.approach?.lane??s.lane
     const end=(h*1.19-horizon)/(nearY-horizon)
     const band=(a,b,z,q,fill,edge,weight)=>poly([point(a,z),point(b,z),point(b,q),point(a,q)],fill,edge,weight)
     const rail=(k,from,to,paint,width,alt=0)=>line([point(k,from,alt),point(k,to,alt)],paint,width)
@@ -293,14 +293,15 @@ export function flightRenderer(canvas) {
     for(let side=0;side<2;side++){
       const d=side*2-1,bound=side*count
       for(let j=10;j>=0;j--){
-        const depth=.56+(j+1-(travel*5.4)%1)*.72
-        const p=1/depth
+        const z=(Math.floor(travel*4)+j)*.25-travel
+        const p=depthAt(z)
+        if(p>end*1.4)continue
         const x=bound+d*.95
         const modelSide=point(x,p)
         if(modelSide[0]<-stride||modelSide[0]>w+stride)continue
-        const back=1/(depth+.32)
+        const back=depthAt(z+.115)
         const front=x+d*.42
-        const top=h*(.67+.27*sin((j+side+Math.floor(travel*5.4))*2.103))
+        const top=h*(.67+.27*sin((j+side+Math.floor(travel*4))*2.103))
         const floor=-h*1.35
         const from=point(x,p,top)
         const to=point(front,p,top)
@@ -335,33 +336,33 @@ export function flightRenderer(canvas) {
     for(let i=0;i<count;i++){
       band(i+.11,i+.89,.05,end,'#091a3930')
       for(const offset of [.068,.24,.36,.64,.76,.932])rail(i+offset,.065,end,'#051b3899',1)
-      if(!menu&&i===s.lane){
+      if(!menu&&i===current){
         band(i+.012,i+.988,.05,end,grad(0,horizon,0,h,'#3fd9ff25','#3189ff45','#104ee566'))
       }
     }
-    const step=travel*18,phase=step%1
-    for(let i=19;i>=0;i--){
-      const depth=.51+(i+1-phase)*.266
-      const p=1/depth
+    const step=travel*20,phase=step%1
+    for(let i=37;i>=-4;i--){
+      const z=(i-phase)*.05
+      const p=depthAt(z)
       if(p>end)continue
-      const q=1/(depth+.012)
+      const q=depthAt(z+.002)
       const id=i+Math.floor(step)
       line([point(0,p),point(count,p)],'#020d228a',2.3*p)
       line([point(0,q),point(count,q)],'#83b2ff70',1.1*p)
       for(let k=0;k<count;k++){
         for(const x of [k+.16,k+.84]){
-          band(x-.045,x+.045,p,1/(depth+.036),'#0b1d3d')
-          band(x-.03,x+.03,q,1/(depth+.023),id%3?'#547393':'#88a9c7')
+          band(x-.045,x+.045,p,depthAt(z+.006),'#0b1d3d')
+          band(x-.03,x+.03,q,depthAt(z+.004),id%3?'#547393':'#88a9c7')
         }
-        if(!menu&&k===s.lane&&id%2===0){
-          const tip=1/(depth+.078)
+        if(!menu&&k===current&&id%2===0){
+          const tip=depthAt(z+.016)
           line([point(k+.42,p),point(k+.5,tip),point(k+.58,p)],'#88eaffc1',p*3.4)
         }
       }
     }
     for(let i=0;i<=count;i++){
       const endRail=!i||i===count,d=i===0?-1:1
-      const lit=!menu&&(i===s.lane||i===s.lane+1)
+      const lit=!menu&&(i===current||i===current+1)
       const paint=lit?'#88fcff':'#78abf7'
       band(i-.014,i+.014,.05,end,'#091732')
       band(i-.008,i+.008,.05,end,lit?'#217dff':'#295184')
@@ -374,12 +375,12 @@ export function flightRenderer(canvas) {
         rail(outer,.04,end,'#83d9ff',2.4,edge)
         rail(outer,.04,end,'#4773e8',2.5,edge*.28)
       }
-      for(let j=0;j<13;j++){
-        const depth=.48+(j+1-phase)*.266
-        const p=1/depth
+      for(let j=-4;j<27;j++){
+        const z=(j-phase)*.05
+        const p=depthAt(z)
         if(p>end)continue
         const bar=endRail?h*.036:0,x=endRail?i+.134*d:i
-        rail(x,p,1/(depth+.089),endRail?'#c5faff':'#c2e5ffbf',.5+p*4,bar)
+        rail(x,p,depthAt(z+.015),endRail?'#c5faff':'#c2e5ffbf',.5+p*4,bar)
         if(endRail){
           const [lx,ly]=point(x,p,bar)
           glow(lx,ly,8+p*26,2+p*13,'#6abbff9d')
@@ -389,161 +390,165 @@ export function flightRenderer(canvas) {
     }
     glow(vanish,horizon,w*.55,h*.14,'#9fcbffde')
     if(menu)return []
-    const progress=clamp(s.distance||0)
-    const depth=1/(1+1.95*(1-progress))
-    const gates=drawGates(s,t,view,point,depth,stride)
-    for(let j=(s.items?.length||0)-1;j>=0;j--){
+    pathAtFrame=path
+    fromScreen=g.getTransform().inverse()
+    targets.length=0
+    const gates=drawGates(s,t,view,path)
+    const upcoming=s.items.find(item=>!item.done)
+    if(upcoming){
+      const z=upcoming.at-s.distance
+      const center=upcoming.lane+.5
+      const color=upcoming.type==='hazard'?'#ff4365':upcoming.type==='box'?'#ffd171':'#6afcff'
+      // The guide lies flat on the same lane as the upcoming contact.
+      band(center-.42,center+.42,depthAt(z),1,color+'18')
+      for(const side of [-1,1])rail(center+side*.42,depthAt(z),1,color+'b8',1.3)
+    }
+    // Contact stripe and alignment ticks under the pilot.
+    for(let i=0;i<count;i++){
+      const lit=i===current
+      line([point(i+.09,1),point(i+.91,1)],lit?'#c6fcff':'#a5c9ff77',lit?3:1.4)
+      if(lit)glow(...point(i+.5,1),stride*.56,h*.042,'#33ecff7a')
+    }
+    for(let j=s.items.length-1;j>=0;j--){
       const item=s.items[j]
-      if(item.done||item.at<progress)continue
-      const p=1/(1+1.93*(item.at-progress))
-      const pull=s.powers?.magnet&&item.type==='crystal'?p**5:0
-      const [x,ground]=point(lerp(item.lane+.5,eye,pull),p)
-      const size=min(h*.071,stride*.19)*(w<710?.35+.79*p:.13+1.01*p)
-      if(x<-size||x>w+size)continue
-      if(pull>.048){
-        line([[x,ground-size],[origin[0],origin[1]]],'#ffcc7777',1.5)
+      if(item.done)continue
+      const z=item.at-s.distance
+      const p=depthAt(z)
+      const magnetic=!!s.powers.magnet&&item.type==='crystal'
+      const pull=magnetic?clamp(1-z/.15)**2:0
+      const lane=lerp(item.lane+.5,eye,pull)
+      const [x,ground]=point(lane,p)
+      const [,y]=point(lane,p,nearY-path.interceptY)
+      const size=max(5,min(h*.071,stride*.185,52)*p)
+      if(item===upcoming&&!magnetic&&(x<size||x>w-size)){
+        // A close object in another lane can move out of the windscreen.
+        // Point to it from the edge without relocating the actual mesh.
+        const d=x<w*.5?-1:1
+        const edge=w*(d<0?.08:.92)
+        const color=item.type==='hazard'?'#ff788a':item.type==='box'?'#ffd574':'#79fcff'
+        const r=clamp(w*.014,9,16)
+        poly([[edge-d*r*1.65,y-r],[edge,y-r],[edge+d*r,y],[edge,y+r],[edge-d*r*1.65,y+r]],'#06162de8',color,1.6)
+        g.textAlign='center';g.textBaseline='middle';g.fillStyle=color
+        g.font='700 '+Math.round(r*1.22)+'px system-ui'
+        g.fillText(String(item.lane+1),edge-d*r*.7,y)
+        targets.push({x:edge,y,lane:item.lane,radius:2*r})
       }
-      pickup(item,x,ground,size,t)
+      if(x<-size*1.5||x>w+size*1.5)continue
+      if(!magnetic)targets.push({x,y,lane:item.lane,radius:max(21,size*1.36)})
+      if(pull>.02)line([[x,y],[contact[0],path.interceptY]],'#ffce75b0',1.6)
+      const aligned=current===item.lane
+      paintPickup(g,item,x,y,size,t,{ground,depth:p,meters:z*1000,next:item===upcoming,aligned,magnetic},brush)
+      if(item===upcoming){
+        const c=item.type==='hazard'?'#ff697a':item.type==='box'?'#ffde80':'#87ffff'
+        const offset=size*1.48+2
+        for(const side of [-1,1]){
+          const edge=x+side*offset
+          const inside=edge-side*offset*.24
+          line([[inside,y-offset*.57],[edge,y-offset*.57],[edge,y+offset*.57],[inside,y+offset*.57]],
+            aligned||magnetic?c:'#d4e6ffb3',aligned?2.5:1.3)
+        }
+      }
     }
     return gates
   }
 
-  // The illuminated upper signs widen when viewed at range. Their mounting
-  // struts lead to the true projected gate feet and hold the HTML text anchors
-  // in the safe area, including in a bank or the outside lane in cockpit view.
-  function drawGates(s,t,view,point,depth,stride){
-    const {pov,turn}=view
-    const n=s.lanes||3, narrow=w<720
-    const feedback=s.mode==='feedback'||s.mode==='end'
-    const open=feedback?1-(s.pass||0):0
-    const rise=clamp((depth-.34)/.66)
-    const width=w/n*(narrow?.968:.76+.173*rise)
-    const y=h*(.228+(narrow?.072:.085)*rise)
-    const frames=[]
-    const scan=s.fx?.assist??(s.powers?.assist?1:0)
+  // The arch and the trigger stripe are a slice of the runway at z = gateZ.
+  // A separate row of readable signs fans out above the numbered arches.
+  function drawGates(s,t,view,path){
+    const {point,depthAt,count:n,stride,gateZ,nearY,interceptY}=path
+    const narrow=w<720
+    const feedback=s.mode==='feedback'
+    const distance=max(0,gateZ)
+    const p=depthAt(max(-.155,gateZ))
+    const rear=depthAt(max(-.155,gateZ)+.018)
+    const span=stride*p
+    const height=h*(narrow?.75:.955)-view.pov*h*.135
+    const rise=clamp(1-distance)
+    const opacity=feedback?clamp(1+gateZ/.15):1
+    const signs=[]
+    const step=w/n*(narrow?.97:.80+.149*rise)
+    const labelY=max(min(h*.123,82),h<280?44:narrow?58:61)
+    const level=nearY-interceptY
+    const nearest=view.approach.lane
+    const pose=g.getTransform()
+    // Keep text horizontal while the aircraft banks. Fine leaders end at the physical gate.
     for(let i=0;i<n;i++){
-      const selected=s.lane===i,eliminated=s.disabled===i
-      const right=feedback&&i===s.correct
-      const color=eliminated?'#ff8293':right?'#69ffd5':feedback&&selected?'#ff6977':selected?'#84fcff':'#86b5ff'
-      const aim=w*.5+(i+.5-n/2)*width
-      const [center,bottom]=point(i+.5,depth)
-      const x=aim+(center-aim)*clamp(.15*(1-rise))*(narrow?0:.45)
-      const labelWidth=width*(narrow?.938:.894)
-      const height=min(h*(narrow?.143:.105),narrow?48:56)
-      const r=width*.475
-      const metal=min(12,max(2,r*.054))*(1+.32*rise)
-      const top=y-height
-      const head=grad(0,top,0,top+height*2,selected?'#062e5c8a':'#0c244785','#07162a35','#162a5800')
-      const clip=min(height*.5,r*.19)
-      const L=point(i+.035,depth),R=point(i+.965,depth)
-      const upper=top-(.20*h*rise+h*open)
-      const aperture=[[x-r,upper+clip],[x-r+clip,upper],[x+r-clip,upper],[x+r,upper+clip]]
-      // Vented steel supports and transparent refracting gate field.
-      const posts=[]
-      for(const d of [-1,1]){
-        const b=d<0?L:R
-        const xx=x+d*(r+open*w*.82)
-        const z=xx+(b[0]-xx)*.21
-        const tip=[xx,upper+clip]
-        const elbow=[z,lerp(upper,bottom,.55)]
-        const foot=[b[0]+d*w*.9*open,b[1]+h*.37*open]
-        posts.push([tip,elbow,foot])
-      }
-      if(open<.97){
-        g.save()
-        g.globalAlpha=1-open
-        const [left,rightPost]=posts
-        poly([...left.slice().reverse(),...aperture,...rightPost],head)
-        for(const [tip,elbow,foot] of posts){
-          const X=tip[0],out=X<x?-1:1
-          const bevel=metal*(.78+.87*depth)
-          const shade=grad(X,upper,foot[0],bottom,'#d1e8fa','#496498','#0e2756','#2b4986')
-          const rear=[foot[0]-(foot[0]-w*.5)*.047,foot[1]-metal*1.3]
-          const full=[tip,elbow,foot]
-          line([tip,elbow,rear],'#011025',bevel*1.24)
-          line(full,'#051329',bevel+3)
-          line(full,shade,bevel)
-          line(full.map(p=>[p[0]-out*bevel*.22,p[1]]),color,selected?2.9:1.55)
-          line(full.map(p=>[p[0]+out*bevel*.26,p[1]]),'#172853',bevel*.18)
-          for(let k=0;k<3;k++){
-            const q=.23+k*.18
-            const u=lerp(X,elbow[0],q)
-            const v=lerp(tip[1],elbow[1],q)
-            line([[u-bevel*.47,v],[u+bevel*.47,v+1.2]],color,1.4)
-          }
-          const a=metal*.9
-          glow(foot[0],foot[1],a*4,a*6,color+'a6')
-          poly([[foot[0]-a,foot[1]],[foot[0]-a*.72,foot[1]-2.12*a],[foot[0]+a*.72,foot[1]-2.12*a],[foot[0]+a,foot[1]]],'#071630','#2a4385',1)
-          block(foot[0]-a*.54,foot[1]-a*1.14,a*1.08,a*.42,color)
-        }
-        const header=aperture.map(([u,v])=>[x+(u-x)*(1+open*5),v])
-        line(header,'#02142d',metal+3)
-        line(header,grad(0,upper-metal*.5,0,upper+metal*.5,'#a1bddb','#335886','#0b254d'),metal)
-        line(header,color,selected?3:1.6)
-        glow(x,upper,r*.96,height*.45,color+'c0')
-        line([[x-r*.54,upper],[x+r*.54,upper]],selected?'#f0ffff':color,2.6)
-        g.restore()
-      }
-      const railY=top+height*1.74
-      if(scan&&!feedback){
-        g.save()
-        g.globalAlpha=scan
-        if(eliminated){
-          const sweep=(sin(t*5.7)+1)*height*.92
-          const beam=grad(x,top+sweep-height*.69,x,top+sweep,'#ff477000','#ff477059')
-          block(x-r,top+sweep-height*.69,r*2,height*.69,beam)
-          line([[x-r,top+sweep],[x+r,top+sweep]],'#ffa8bb',1.5)
-          line([[x-r*.76,railY-6],[x+r*.76,railY+2]],'#ff719b',2.3)
-          line([[x-r*.76,railY+2],[x+r*.76,railY-6]],'#ff719b',2.3)
-        }
-        g.restore()
-      }
-      // Reflect the same world roll into the DOM's hit target positions.
-      const m=g.getTransform()
-      frames.push({x:(m.a*x+m.c*y+m.e)/dpr,y:(m.b*x+m.d*y+m.f)/dpr,width:labelWidth})
+      const x=w*.5+(i+.5-n/2)*step
+      signs.push({x,y:labelY,width:step*(narrow?.936:.905)})
     }
-    return frames
-  }
-  function pickup(item,x,ground,r,t){
-    const hazard=item.type==='hazard', box=item.type==='box'
-    const c=box?'#ffcd4f':hazard?'#ff395b':'#46fcff'
-    const turn=Math.sin(t*2.7+item.at*12)
-    glow(x,ground+r*.23,1.4*r,1.65*r,c+'69')
-    oval(x,ground,r*.94,r*.22,'#07102277',c+'d9',1)
-    g.save();g.translate(x,ground-r*(hazard?1.04:1.42+turn*.15));g.scale(r,r)
-    glow(0,0,1.65,1.9,c+'81')
-    if(box){
-      const sx=.16+turn*.31
-      const top=[[0,-1.11],[.89,-.69],[sx,-.22],[-.89,-.69]]
-      const left=[top[3],top[2],[sx,1.01],[-.89,.53]]
-      const right=[top[2],top[1],[.89,.53],[sx,1.01]]
-      poly(top,'#ffe799','#fff9cb',.08)
-      poly(left,'#c96013',c,.08)
-      poly(right,'#91440b',c,.08)
-      g.font='900 1.08px sans-serif';g.textAlign='center';g.textBaseline='middle'
-      for(const d of [-1,1]){
-        g.save();g.translate((sx+d*.89)/2,.1);g.transform(.78,0-d*.32,0,1,0,0)
-        g.fillStyle='#ffffe3';g.fillText('?',0,0);g.restore()
+    if(!opacity)return signs
+    const arch=(i,depth)=>[
+      point(i+.03,depth),point(i+.03,depth,height*.78),
+      point(i+.16,depth,height),point(i+.84,depth,height),
+      point(i+.97,depth,height*.78),point(i+.97,depth)
+    ]
+    // Draw the farther side of each opening first.
+    const order=Array.from({length:n},(_,i)=>i).sort((a,b)=>abs(b-s.ship)-abs(a-s.ship))
+    const marks=[]
+    g.save()
+    g.globalAlpha=opacity
+    for(const i of order){
+      const aligned=i===nearest,eliminated=s.disabled===i
+      const color=eliminated?'#ff7993':feedback&&i===s.correct?'#77ffcb':feedback&&aligned?'#ff657b':aligned?'#58ffff':'#acd6ff'
+      const frame=arch(i,p),back=arch(i,rear)
+      const thickness=clamp(span*.043,2.6,22)
+      const [x,y]=point(i+.5,p,height)
+      const [left,bottom]=frame[0],right=frame[5][0]
+      if(left>w+thickness||right< -thickness)continue
+      const highlight=grad(0,y,0,bottom,color+'5f',color+'08',color+(aligned?'2d':'0d'))
+      poly(frame,highlight)
+      for(let j=1;j<frame.length;j++){
+        poly([frame[j-1],frame[j],back[j],back[j-1]],j===3?'#10203e':'#132747','#06152a',1)
       }
-    }else if(hazard){
-      poly([[-1.3,.84],[0,-1.02],[1.3,.84],[0,1.01]],'#8d092c',c,.095)
-      poly([[-1.09,.72],[0,-.89],[1.09,.72]],'#ed1c45','#ffd3d0',.084)
-      poly([[-.82,.59],[0,-.6],[.82,.59]],'#79152a')
-      line([[0,-.31],[0,.19]],'#fff6ca',.19)
-      oval(0,.39,.103,.103,'#fff6ca')
-      for(const d of [-1,1])line([[d*.72,-.84],[d*1.31,.01]],c,.09)
-    }else{
-      const a=.49+.28*abs(turn)
-      poly([[0,-1.15],[a,-.1],[0,1.05],[-a,-.1]],'#03e8e4','#c4ffff',.075)
-      poly([[0,-1.15],[a,-.1],[.22*turn,.02]],'#ccffff')
-      poly([[.22*turn,.02],[a,-.1],[0,1.05]],'#1684dd')
-      poly([[.22*turn,.02],[0,1.05],[-a,-.1]],'#1cbfc8')
-      line([[-a,-.1],[.22*turn,.02],[a,-.1]],'#dfffff',.057)
-      glow(0,-1,.87,.23,'#efffff')
+      line(back,'#011129',thickness*.69)
+      line(back,color+'b0',max(1,thickness*.14))
+      line(frame,'#020d23',thickness+3.5)
+      line(frame,grad(left,y,right,bottom,'#778ba8','#d5eaff','#436081','#293d61','#9cbadc'),thickness)
+      line(frame,'#09244c',thickness*.68)
+      line(frame,color,max(1.4,thickness*(aligned?.38:.19)))
+      // A row of studs and a broad luminous sill give the gate one clear hit line.
+      poly([point(i+.035,depthAt(max(-.155,gateZ)-.008)),point(i+.965,depthAt(max(-.155,gateZ)-.008)),back[5],back[0]],color+'75')
+      line([frame[0],frame[5]],color,max(2,thickness*.38))
+      for(let j=0;j<9;j++){
+        const a=i+.075+j*.1
+        line([point(a,p),point(a+.045,p)],'#fff',max(1.2,thickness*.23))
+      }
+      for(const side of [0,5]){
+        const [u,v]=frame[side]
+        const a=thickness
+        glow(u,v,a*4.8,a*3.6,color+'ce')
+        block(u-a,v-2.55*a,a*2,2.55*a,'#081933')
+        block(u-.7*a,v-a*1.58,1.4*a,.6*a,color)
+        for(let k=1;k<=3;k++)block(u-.64*a,v-k*.132*height*p,a*1.28,a*.19,color)
+      }
+      if(eliminated){
+        const beam=y+(bottom-y)*(.47+.33*sin(t*5.7))
+        line([[left,beam],[right,beam]],'#ff80a7',1.9)
+        const cy=point(i+.5,p,level)[1]
+        for(const d of [-1,1])line([[x-span*.26,cy-14*d],[x+span*.26,cy+14*d]],'#fa5b87',2.6)
+      }
+      const badge=clamp(span*.10,8,18)
+      const cy=max(y+badge*.56,min(h*.285,labelY+(h<300?31:46)))
+      if(!feedback&&x>badge&&x<w-badge&&cy>labelY+23){
+        marks.push({x,y:cy,i,badge,color})
+      }
+    }
+    for(const {x,y,i,badge,color} of marks){
+      const anchor=signs[i]
+      // Convert the sign's viewport point back to the banked canvas.
+      const det=pose.a*pose.d-pose.b*pose.c
+      const u=anchor.x*dpr-pose.e,v=(anchor.y+16)*dpr-pose.f
+      const a=[(pose.d*u-pose.c*v)/det,(pose.a*v-pose.b*u)/det]
+      line([a,[x,y]],'#03142ddd',3.4)
+      line([a,[x,y]],color,1.45)
+      oval(x,y,badge,badge,'#061733',color,2)
+      g.textAlign='center';g.textBaseline='middle'
+      g.fillStyle='#fff';g.font='700 '+Math.round(badge*1.3)+'px system-ui'
+      g.fillText(String(i+1),x,y)
     }
     g.restore()
+    return signs
   }
-
 
   function lens(view,s,t){
     const fx=s.fx||s.powers||{}
@@ -610,12 +615,12 @@ export function flightRenderer(canvas) {
     const impact=reduced?0:s.impact||0
     const speed=show?1:clamp(s.speed||1,.4,2.65)
     const surge=clamp((speed-1)/1.5)
-    const motion=(s.mode==='flying'?speed:menu?.35:.18)*(s.powers?.slow?.7:1)
-    if(!reduced)deckSpeed+=dt*motion*.66
+    if(menu&&!reduced)menuTravel+=dt*.082
+    const travel=show?menuTravel:s.travel+s.runout
     const altitude=416+15*sin((s.travel||0)*.64)-abs(turn)*3
     const phase=(s.travel||0)%48
     const dusk=show||reduced?0:clamp((min(phase,48-phase)-6)/12)
-    const view={pov,turn,offset,surge,altitude,dusk:dusk*dusk*(3-2*dusk)}
+    const view={pov,turn,offset,surge,altitude,approach:show?null:s.approach||approachInfo(s),dusk:dusk*dusk*(3-2*dusk)}
     // The landscape banks independently of the pilot's instruments. A small
     // camera displacement absorbs collisions without shaking the answer text.
     g.save()
@@ -623,8 +628,8 @@ export function flightRenderer(canvas) {
     g.translate(w*.5,h*.5+(impact*6*sin(52*t)))
     g.rotate(bank)
     g.translate(-w*.5,-h*.5)
-    environment(preview?'preview':menu?'menu':'play',t,deckSpeed,view)
-    const gates=preview?[]:runway(s,t,deckSpeed,menu,view)
+    environment(preview?'preview':menu?'menu':'play',t,travel,view)
+    const gates=preview?[]:runway(s,t,travel,menu,view)
     g.restore()
     let x,y,size
     if(show){
@@ -633,11 +638,11 @@ export function flightRenderer(canvas) {
       size=preview?min(w*.34,h*(h<270?.39:.47)):small?min(w*.32,h*.219):min(w*.22,h*.455)
       glow(x,y,size*1.55,size*.85,'#131d428e')
     }else{
-      x=view.x
-      y=h*(.791+surge*.015)+bank*(x-w*.5)
-      size=min(w/lanes*(small?.416:.336),h*.197)*(1-.084*surge)
+      x=view.x-bank*(view.y-h*.5)
+      y=view.y+bank*(view.x-w*.5)
+      size=view.size
     }
-    wakeX=x;wakeY=y-pov*h*.24
+    wakeX=x;wakeY=show?y:view.interceptY
     if(pov<.93){
       // The cockpit approaches the viewer as the camera moves through it.
       drawAircraft(g,x,y+h*pov*.88,size*(1+pov*1.81),s,t,show)
@@ -675,5 +680,5 @@ export function flightRenderer(canvas) {
       particles.push({x,y,dx:speed*cos(a),dy:speed*sin(a)-100,life:.38+random()*.52,color:i%3?color:'#f1fcff',size:1.1+2*random()})
     }
   }
-  return {draw,burst,destroy(){observer.disconnect();sky=nightSky=clouds=skyline=glitter=null;particles=[];pulses=[]}}
+  return {draw,burst,laneAt,destroy(){observer.disconnect();sky=nightSky=clouds=skyline=glitter=null;particles=[];pulses=[]}}
 }

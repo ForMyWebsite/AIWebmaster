@@ -2,7 +2,7 @@ import {drawAircraft} from './aircraft.js'
 import {profilePage,leaderboardPage,bindRanking,settleRanking} from './ranking.js'
 import {flightRenderer} from './flight.js'
 import {missions,airframes,abilities,fleetGoods,loadout,purchase,equip} from './fleet.js'
-import {newRun,startRound,advanceSpeed,takeItem,scoreGate,bankRun,rules} from './run.js'
+import {newRun,startRound,advanceFlight,approachInfo,scoreGate,bankRun} from './run.js'
 import {arcadePage,launchText,modeDescription,vehicleBay,statistics,howToFly,reportView,formatPoints,money} from './hangar.js'
 import {logActivity} from './activity.js'
 import {icon} from './icons.js'
@@ -10,7 +10,7 @@ import {icon} from './icons.js'
 function cockpit(){
   return `<div class="air-flight" tabindex="-1">
     <div class="air-hud">
-      <span id="air-gate"></span><span id="air-speed"></span>
+      <div class="gate-info"><b id="air-gate"></b><span id="gate-range"></span></div><span id="air-speed"></span>
       <span id="air-life"></span><span id="air-streak"></span><b id="air-score"></b><span id="air-coins"></span>
       <button id="land">Land</button>
     </div>
@@ -23,10 +23,10 @@ function cockpit(){
       <div id="pickup" role="status"></div><div id="countdown" aria-live="assertive" hidden></div>
       <div class="air-feedback" hidden aria-live="polite"></div>
     </div>
-    <div class="air-distance"><i></i></div>
+    <div class="air-distance" aria-hidden="true"><i></i></div>
     <div class="air-controls">
-      <div class="air-guidance"><span id="radar" role="status"></span>
-        <small>Tap a gate or use A / D, arrows or number keys. Press C to switch views.</small>
+      <div class="air-guidance"><span id="radar" role="status"></span><span id="item-range"></span>
+        <small>Tap a lane or steer with A / D, arrows or 1–4. Press C to change views.</small>
       </div>
       <div id="air-lanes" role="group" aria-label="Steer by number"></div>
       <button id="camera" aria-keyshortcuts="C" aria-label="Switch to cockpit">
@@ -200,7 +200,8 @@ export function bindArcade(main,records,fleet,rank,save){
       if(Math.abs(dx)>30)steer(s.lane+Math.sign(dx))
       else if(!e.target.closest('button')){
         const rect=track.getBoundingClientRect()
-        steer(Math.floor((e.clientX-rect.left)*s.lanes/rect.width))
+        const lane=scene?.laneAt(e.clientX-rect.left,e.clientY-rect.top)
+        if(lane!=null)steer(lane)
       }
     }
     find('#camera').onclick=switchView
@@ -266,12 +267,12 @@ export function bindArcade(main,records,fleet,rank,save){
       if(target>=s.lanes||target<0)return
     }
     s.lane=target
-    if(s.reduced)s.ship=s.lane
     for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>b.setAttribute('aria-pressed',s.lane===i))
   }
   function nextGate(){
     const previous=s.lanes
     startRound(s)
+    find('.air-distance').innerHTML='<i></i>'+s.items.map(item=>`<em class="${item.type}" style="left:${item.at*100}%"></em>`).join('')
     find('.air-feedback').hidden=true
     find('#pickup').textContent=''
     find('#task').textContent=s.question
@@ -284,6 +285,7 @@ export function bindArcade(main,records,fleet,rank,save){
     markScanner()
     find('.air-flight').focus({preventScroll:true})
     hud()
+    updateApproach()
     if(s.lanes!==previous)notify('Fourth lane unlocked','#93edff')
 
   }
@@ -303,7 +305,7 @@ export function bindArcade(main,records,fleet,rank,save){
     const el=find('#pickup')
     el.textContent=text
     el.style.color=color
-    toastUntil=t+1.32
+    toastUntil=t+.88
     if(!s.reduced)el.animate([{opacity:0,transform:'translate(-50%,10px)'},{opacity:1,transform:'translate(-50%,0)'}],{duration:165})
   }
   function resolve(){
@@ -333,19 +335,48 @@ export function bindArcade(main,records,fleet,rank,save){
     find('#radar').textContent=result.over?'Out of lives':s.expired.length?s.expired.join(' + ')+' expired':s.combo?s.combo+' correct in a row':'Next gate ready'
     delay=result.over?2.7:!result.right?3.45:bonus?2.3:Math.max(.95,1.85-(s.speed-1)*.55)
   }
+  function updateApproach(){
+    const info=s.approach=approachInfo(s)
+    const change=(selector,value)=>{
+      const node=find(selector)
+      if(node.textContent!==value)node.textContent=value
+    }
+    const feedback=s.mode==='feedback'
+    const range=target=>target.meters+' m · '+(Math.ceil(target.seconds*10)/10).toFixed(1)+' s'
+    change('#gate-range',feedback?'Crossed':range(info))
+    find('.gate-info').classList.toggle('imminent',!feedback&&info.seconds<=1.5)
+    const next=info.next
+    let hint=''
+    if(!feedback){
+      if(next){
+        const cue=next.magnetic?'Magnet':next.type==='hazard'?(next.aligned?'Move!':'Clear'):
+          next.aligned?'Aligned':next.lane<info.lane?'Left':'Right'
+        hint=range(next)+' · '+cue
+      }else hint='Lane '+(info.lane+1)
+    }
+    change('#item-range',hint)
+    find('#item-range').classList.toggle('warning',!!(next?.type==='hazard'&&next.aligned))
+    const progress=find('.air-distance')
+    progress.firstElementChild.style.transform='scaleX('+s.distance+')'
+    const marks=progress.querySelectorAll('em')
+    marks.forEach((mark,i)=>mark.classList.toggle('passed',s.items[i].done))
+    for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>{
+      b.classList.toggle('occupied',i===info.lane)
+    })
+  }
   function move(dt){
-    advanceSpeed(s,dt)
-    for(const item of s.items){
-      if(item.done||s.distance+.00001<item.at)continue
-      const event=takeItem(s,item)
+    const crossed=advanceFlight(s,dt,(item,event)=>{
       if(event){
-        scene?.burst(s.lane,event[1])
+        scene?.burst(Math.round(s.ship),event[1])
         notify(...event)
       }
       markScanner()
       hud()
+    })
+    if(crossed){
+      for(const buttons of [gates,laneBtns])buttons.forEach((b,i)=>b.setAttribute('aria-pressed',s.lane===i))
+      resolve()
     }
-    if(s.distance>=1)resolve()
   }
   function cameraMotion(dt){
     const target=s.camera==='cockpit'?1:0
@@ -360,12 +391,7 @@ export function bindArcade(main,records,fleet,rank,save){
       s.fx[k]+=strength*(value-s.fx[k])
       if(Math.abs(value-s.fx[k])<.004)s.fx[k]=value
     }
-    if(s.reduced){s.ship=s.lane;s.turn=0;return}
-    // Critically damped position spring. Velocity drives a separate, slower bank.
-    const rate=16,offset=s.ship-s.lane,energy=Math.exp(-rate*dt)
-    const impulse=s.velocity+rate*offset
-    s.ship=s.lane+(offset+impulse*dt)*energy
-    s.velocity=(s.velocity-rate*impulse*dt)*energy
+    if(s.reduced){s.turn=0;return}
     s.turn+=(Math.tanh(s.velocity*.21)-s.turn)*strength
   }
   function tick(dt){
@@ -384,18 +410,22 @@ export function bindArcade(main,records,fleet,rank,save){
         }
       }
     }else if(s.mode==='flying'){
-      s.seconds+=dt
       move(dt)
-    }else if(s.mode==='feedback'&&(delay-=dt)<=0){
-      if(s.last.over){finish();return}
-      nextGate()
+    }else if(s.mode==='feedback'){
+      // The pilot coasts past the plane of the gate while reading the answer.
+      // Keep this leg separate from the next kilometre of scored flight.
+      s.runout+=dt*s.kmh/3600
+      if((delay-=dt)<=0){
+        if(s.last.over){finish();return}
+        nextGate()
+      }
     }
     cameraMotion(dt)
     const rate=find('#air-speed')
     const speedText=s.kmh+' km/h'
     if(rate.textContent!==speedText)rate.textContent=speedText
     if(t>=toastUntil&&find('#pickup').textContent)find('#pickup').textContent=''
-    find('.air-distance i').style.transform='scaleX('+s.distance+')'
+    updateApproach()
   }
   function animate(now){
     const dt=Math.max(0,Math.min(.07,(now-lastTime)/1000))

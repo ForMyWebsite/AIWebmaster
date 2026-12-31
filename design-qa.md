@@ -13,7 +13,7 @@ The two sets of Swarm screenshots supplied by the requester guided the black and
 
 ## Signal Run design and review checklist
 
-The garage uses the same aircraft models as the chase camera. Students can inspect the shape, paint and attachments before spending credits. The first-person instrument panel responds to speed and bank. A separate text display keeps the current question, speed and lane choices available in either view.
+The garage uses the same aircraft models as the chase camera. Students can inspect the shape, paint and attachments before spending credits. The first-person camera sits behind a visible nose. The canopy, angled consoles, stick and throttles use projected geometry. The ship, gates, crystal pickups, mystery boxes and hazards share a flight path. The radar and approach indicators reflect the same distances used to resolve crossings. A separate text display keeps the current question, speed and lane choices available in either view.
 
 The deck contains 36 questions per topic. Each group of three draws one from each topic. Speed increases as the student progresses, while the flight report links missed answers to the relevant lessons. Free Play removes the life limit. Both modes have timed gates, so students who need unlimited reading time can use the untimed lesson quizzes.
 
@@ -29,12 +29,14 @@ Run `npm test` for the repository checks. For a manual review of the current gam
 
 The revised game was tested locally in isolated Chrome profiles. No scores or purchases from review sessions ship with the site.
 
-- All 28 Node tests passed. They cover the portal and game, including two passes through the full deck, an 84-gate Ranked run, rank calculation and recovery of saved state.
+- All 34 Node tests passed. They cover the portal and game, including two passes through the full deck, an 84-gate Ranked run, rank calculation and recovery of saved state.
 - A real-time Ranked flight lost a life on each wrong answer, ended on the third miss and saved its report. Reloading restored the pilot and RP. A second flight landed after the countdown and lost 15 RP once.
 - A browser test with an accelerated clock completed a 35-gate Ranked flight with 32 correct answers and a promotion to Silver. A separate 120-gate Free Play flight had 108 unique questions before the reshuffle, four lanes, all five power types and unchanged RP. The test clock ran only in the isolated browser.
 - Bought Atlas, Nova, both upgrades and Ember paint with earned credits. Checked the 465-credit deduction, loadout and camera setting after reload. Canceled a purchase in another session. Confirmed that clearing progress removed the local pilot, history and inventory.
 - Checked keyboard steering, clickable gates, the C shortcut and camera button. Chrome touch emulation covered a swipe, lane buttons, gate selection and camera switching. Compared all eight previews and checked the Canvas fallback with WebGL disabled.
 - Checked the game menu, garage, standings, profile and flight across 320, 375, 430, 768, 1024, 1440 and 1920 px widths. A landscape check at 844 × 390 found controls below the fold. The revised flight layout uses the available screen height and keeps Land and the camera control visible. Screenshots at gate 21 also covered four lanes in both views and the nighttime transition.
+- Checked approach timing at gates 1, 20 and 84 with simulated 15, 60 and 144 fps steps. The tests compare displayed estimates with actual contact, including last-instant turns, multiple objects in a single frame, camera changes, Time shift and Magnet. Projection checks cover all four lanes on a narrow and wide canvas through the camera transition.
+- In Chrome, clicked all three gate faces in both views and verified the corresponding lane selection. Checked the cockpit at all seven widths and in phone landscape. Phone checks used browser emulation.
 
 ## Earlier portal verification
 

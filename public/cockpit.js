@@ -1,255 +1,448 @@
-// Project the console in aircraft space. The sight and horizon respond to the
-// inertial frame while controls move in the pilot's frame of reference.
+// Signal Run interior. Aircraft-local coordinates are right, down and forward.
+// All parts share a pinhole camera at the pilot's eye. Lever pivots, the nose
+// and the inclined instrument faces are defined at different depths.
+const deckTypes={
+  // instrument light, stripe, half-width, nose reach, side console tilt
+  vector:  ['#6be9ff','#175efb',175,1,.26],
+  prism:   ['#6affdf','#01b7b1',157,.88,.19],
+  falcon:  ['#ffac70','#f34829',150,1.12,.34],
+  nova:    ['#d2acff','#8948e6',199,.84,.15],
+  kestrel: ['#9bdcff','#286dec',154,1.1,.36],
+  wraith:  ['#ef98ff','#914ad9',188,.95,.31],
+  atlas:   ['#ffcb61','#ff9226',226,.81,.14],
+  solstice:['#9effe7','#09aa94',202,.91,.2]
+}
+const deckPaint={
+  ember:['#ffe8cd','#fc9853','#ed3027'],
+  ion:['#b1f5f5','#5eb1b4','#11c697'],
+  aurora:['#f5d6ff','#bd84eb','#ae3fff']
+}
+const deckSides=[-1,1]
+const deckRim=(x,y,w,h,r=4)=>[[x+r,y],[x+w-r,y],[x+w,y+r],[x+w,y+h-r],[x+w-r,y+h],[x+r,y+h],[x,y+h-r],[x,y+r]]
+
 export function paintFlightDeck(g,w,h,s,t,view,brush){
   const {grad,block,poly,line,oval,glow}=brush
-  const {min,max,cos,sin,PI,round,abs}=Math
-  const {pov,turn,surge,altitude}=view
-  const metal='#495f7c',ink='#030918',cyan='#78f7ff',white='#d9f6ff',orange='#ffc17f'
-  const airframes={
-    vector:['#78e6ff',1],prism:['#89f3de',2],falcon:['#ff9c64',3],nova:['#ffca7a',4],
-    kestrel:['#d4ff81',2],wraith:['#c39aff',1],atlas:['#ffb755',4],solstice:['#ffea92',3]
-  }
-  const [accent,style]=airframes[s.craft]||airframes.vector
+  const {min,max,abs,sin,cos,PI,round}=Math
+  const {pov,turn,surge,altitude,dusk=0,approach}=view
+  const [light,trim,width,reach,tilt]=deckTypes[s.craft]||deckTypes.vector
+  const stealth=s.craft==='wraith'
+  const [silver,paint,stripe]=deckPaint[s.skin]||(stealth?['#849bb3','#384767',trim]:['#e4f4ff','#879eb9',trim])
+  const metal='#50647e',edge='#99b4c9',black='#020610',ink='#060d19',white='#edfaff',gold='#ffbc55',cyan='#78faff'
   const fx=s.fx||s.powers||{}
-  const speed=round(s.kmh||0)
-  const throttle=min(1,speed/1100)
-  const warning=s.impact>.14||s.lives===1
-  const small=w<730||h<310
-  const scale=min(w/(small?620:1160),h/(small?500:546))
-  const roof=158*scale, cx=w*.5
-  const color=warning?'#ff927c':s.shieldHit>.2?'#a1ffff':accent
-  const pressure=s.reduced?0:(1+surge)*sin(t*43)*.35+turn*1.5
-  const shelf=h-roof+pressure+roof*(1-pov)*1.2
-  const beam=grad(0,-10,0,165,'#5b7796','#182942','#050b18','#111d2e')
-  function text(str,x,y,size,c=white,align='center',bold=600){
-    g.fillStyle=c;g.font=bold+' '+size+'px Consolas, monospace'
-    g.textAlign=align;g.textBaseline='middle'
-    g.fillText(String(str),x,y)
-  }
-  function rim(x,y,a,b,cut=7){
-    return [[x+cut,y],[x+a-cut,y],[x+a,y+cut],[x+a,y+b-cut],[x+a-cut,y+b],[x+cut,y+b],[x,y+b-cut],[x,y+cut]]
-  }
-  function dial(x,y,r,fill,edge,sz){
-    oval(x,y,r,r,fill,edge,sz)
-  }
-  function panel(x,y,a,b){
-    poly(rim(x-5,y-5,a+10,b+10,8),grad(x,y,x,y+b,'#6f879f','#233349','#060c19'),ink,2)
-    poly(rim(x-2,y-2,a+4,b+4,6),ink)
-    poly(rim(x,y,a,b,4),grad(0,y,0,y+b,'#0c2c43','#041928','#061222'),'#264d68',1)
-    for(let i=y+6;i<y+b-3;i+=5)block(x+2,i,a-4,.6,'#74e4ff14')
-    poly([[x+6,y],[x+a-6,y],[x+a-6,y+b*.17],[x+6,y+b*.38]],'#bde8ff09')
-  }
-  function lamp(x,y,c,len=10){
-    block(x-1.5,y-1.5,len+3,6,ink)
-    block(x,y,len,3,c)
-    if(c!==metal)glow(x+len/2,y+1.5,len*1.6,8,c+'5f')
-  }
-  function rivet(x,y){
-    dial(x,y,3.7,ink,metal,1);line([[x-1.5,y+1],[x+1.5,y-1]],'#9bacc4',1)
-  }
-  g.save()
-  g.globalAlpha=pov
-  // Laminated canopy, painted braces and locking mechanism.
-  const margin=min(w*.048,h*.095)
-  const shade=grad(0,0,0,h*.18,'#071b50aa','#85c8ff19','#bcdfff00')
-  block(0,0,w,h*.18,shade)
-  for(const d of [-1,1]){
-    g.save()
-    g.translate(d===-1?0:w,0)
-    g.scale(-d,1)
-    const b=margin+(style-2)*1.2
-    const path=[[b*3.85,0],[b*1.12,h*.061],[b*.43,h*.177],[b*.22,h*.59],[b*1.75,shelf+roof*.3]]
-    poly([[0,0],...path,[0,h]],grad(0,0,b*3,0,'#050815','#152841','#35455a'))
-    line(path,'#081120',max(4,b*.46))
-    line(path,'#7087a2',max(1.5,b*.17))
-    line(path,'#1d344f',max(1,b*.11))
-    line([[b*3.65,1],[b*1.23,h*.067],[b*.72,h*.15]],accent,1.3)
-    poly([[b*3.8,0],[b*6.45,0],[b*.51,h*.42],[b*.7,h*.2]],'#d7f7ff11')
-    line([[b*1.08,h*.56],[b*1.78,h*.644],[b*3.05,shelf+roof*.24]],'#b8e9ff37',2)
-    // Retractable armored cheek plates.
-    if(s.upgraded||fx.armor){
-      const q=1+(fx.armor||0)*1.2
-      poly([[0,h*.42],[b*q,h*.535],[b*q*1.6,h*.673],[0,h*.74]],grad(0,0,b*q,0,'#121d2e','#5a7590','#102341'),ink,2)
-      line([[0,h*.44],[b*q,h*.559],[b*q*1.28,h*.61]],accent,2)
-    }
-    g.restore()
-  }
-  // Combiner glass and a world-relative flight path marker.
-  const sightY=.31*h+shelf*.39
-  const sightScale=min(w*.00155,h*.00202)
-  g.save();g.translate(cx,sightY);g.scale(sightScale,sightScale)
-  const sightW=small?87:128
-  const foot=(shelf-sightY)/sightScale
-  poly([[-sightW+14,foot+20],[-sightW,-28],[-sightW+20,-46],[sightW-20,-46],[sightW,-28],[sightW-14,foot+20]],grad(0,-40,0,foot,'#64eaff09','#2cb9ff2b','#46cfff4a'),'#96eeffa1',1.4)
-  g.save();g.rotate(-turn*.26)
-  for(const d of [-1,1]){
-    for(const y of [-22,1,24]){
-      const a=y===1?55:38
-      line([[d*24,y],[d*a,y],[d*a,y+3]],'#aafffaba',1.5)
-    }
-  }
-  g.restore()
-  g.save();g.translate(-turn*16,0)
-  dial(0,0,7,'#06152844',cyan,2)
-  line([[-15,0],[-7,0]],white,2);line([[7,0],[15,0]],white,2);line([[0,-7],[0,-13]],white,2)
-  g.restore()
-  if(!small){
-    text(speed,-80,1,17,white);text(round(altitude),80,1,17,white)
-    text('KM/H',-80,16,11,cyan);text('ALT M',80,16,11,cyan)
-  }
-  g.restore()
-  // Console sidewalls and deck coaming.
-  for(const d of [-1,1]){
-    g.save();g.translate(cx,shelf);g.scale(d,1)
-    const end=w*.5,depth=roof
-    const rail=[[0,depth*.39],[end*.37,depth*.29],[end*.54,depth*.395],[end*.83,depth*.2],[end,-depth*.2]]
-    poly([...rail,[end,depth*1.3],[0,depth*1.3]],grad(0,0,0,depth,'#40536f','#16233b','#080e1b','#151b26'),ink,3)
-    line(rail,'#84a7be',1.7)
-    line([[end*.72,depth*.37],[end*.85,depth*.27],[end,0]],color,2)
-    for(let j=0;j<7;j++){
-      const x=end*(1-j*.013),y=depth*(.12+j*.063)
-      line([[x,y],[x+end*.033,y+depth*.17]],'#090e1b',2)
-    }
-    g.restore()
-  }
-  g.translate(cx,shelf)
-  g.scale(scale,scale)
+  const impact=s.reduced?0:s.impact||0
+  const speed=round(s.kmh||0),power=min(1,speed/1100)
+  const warn=impact>.15||s.lives===1||approach?.next?.type==='hazard'&&approach.next.aligned
+  const status=warn?'#ff5b52':fx.shield?'#86fffd':light
+  const ambient=dusk>.6?'#3b5493':'#7993b3'
+  const compact=w/h<1.55
+  const scale=min(w/(compact?816:1120),h/550)
   const half=w*.5/scale
-  const wide=!small
-  const faceWidth=wide?352:267
-  const edge=faceWidth
-  const base=[[-edge-8,171],[-edge+1,45],[-edge+21,29],[-118,21],[-92,0],[92,0],[118,21],[edge-21,29],[edge-1,45],[edge+8,171]]
-  poly(base,beam,'#020918',4)
-  line(base.slice(1,-1),'#7798b4',2)
-  line([[-97,17],[-88,8],[88,8],[97,17]],accent,2)
-  glow(0,24,117,33,accent+'2a')
-  const r=wide?52:40
-  const live=s.mode==='flying'
-  // Artificial horizon, pitch bars, bank ticks and fixed aircraft symbol.
-  dial(0,88,r+8,'#040f20','#5f7895',2)
-  dial(0,88,r,'#135484',cyan,1.3)
-  g.save();g.clip();g.translate(0,88);g.rotate(-turn*.44)
-  g.translate(0,(surge-.45)*5+pressure*1.6)
-  block(-r,0,r*2,r*1.8,'#8e5839')
-  block(-r,-1,r*2,2,'#bdeafa')
-  for(let i=-3;i<=3;i++)if(i)block(-14+abs(i%2)*5,i*9,28-abs(i%2)*10,1,'#e3fbff')
-  g.restore()
-  line([[-r*.72,88],[-11,88],[-6,94],[0,88],[6,94],[11,88],[r*.72,88]],'#ffdd75',2.6)
-  for(let i=-7;i<=7;i++){
-    const a=i*.19
-    line([[sin(a)*(r+5),88-cos(a)*(r+5)],[sin(a)*(r-(i%2?2:6)),88-cos(a)*(r-(i%2?2:6))]],'#e7fbff',1.4)
+  const jitter=s.reduced?0:sin(t*42)*(.17+surge*.44)+impact*3*sin(55*t)
+  const eyeX=turn*19,eyeY=jitter-abs(turn)*2
+  const horizon=h-350*scale
+  const tipY=(.502*h-horizon)/scale
+  const F=700
+  const project=([x,y,z])=>[(x-eyeX)*F/z,(y-eyeY)*F/z]
+  const steel=(x,y,u,v)=>grad(x,y,u,v,'#070e19','#283a53',ambient,'#1b2a42','#060c18')
+  const bolt=(x,y,r=3)=>{
+    oval(x,y,r,r,black,metal,1)
+    line([[x-r*.6,y+r*.4],[x+r*.55,y-r*.4]],edge,.86)
   }
-  block(-43,12,86,15,'#081627')
-  text((s.craft||'vector').toUpperCase(),0,20,wide?13:16,accent)
-  // Both main displays stay legible in portrait. Outer auxiliary panels are
-  // fitted only when there is enough physical width to see the controls.
-  const mw=wide?235:175
-  const left=wide?-320:-241
-  const right=wide?85:66
-  const mY=47
-  panel(left,mY,mw,98)
-  panel(right,mY,mw,98)
-  const sz=wide?13:17
-  text('KM/H',left+12,63,sz,cyan,'left')
-  text(speed,left+12,90,wide?38:35,white,'left')
-  if(wide){
-    text('ALT  M',left+135,63,sz,cyan,'left')
-    text(round(altitude),left+135,91,25,white,'left')
+  const caption=(text,x,y,sz,color=white,align='center')=>{
+    g.font='bold '+sz+'px Consolas,monospace'
+    g.textAlign=align;g.textBaseline='middle';g.fillStyle=color
+    g.fillText(String(text),x,y)
   }
-  const bars=wide?25:15
-  for(let i=0;i<bars;i++){
-    const bh=6+i*15/bars
-    block(left+12+i*(mw-21)/bars,133-bh,(mw-21)/bars-2,bh,i/bars<throttle?(i>bars*.77?orange:accent):'#223f54')
-  }
-  if(small){
-    text('ALT',left+114,64,sz,cyan,'left')
-    text(round(altitude),left+114,91,22,white,'left')
-  }
-  const sc=s.score||0
-  text('PTS',right+12,63,sz,cyan,'left')
-  text(sc,right+12,89,sc>99999?19:wide?28:25,white,'left')
-  const stage=s.lives==null?'FREE':s.lives===1?'1 LIFE':s.lives+' LIVES'
-  text(stage,right+12,122,sz,s.lives===1?'#ff8c76':accent,'left')
-  const lanes=s.lanes||3
-  const radarW=wide?86:56
-  const rx=right+mw-radarW-10
-  for(let k=0;k<lanes;k++){
-    const gap=radarW/lanes
-    const x=rx+k*gap
-    block(x+1,57,gap-2,76,s.lane===k?'#1a5165':'#101d31')
-    if(s.lane===k)line([[x+3,127],[x+gap/2,119],[x+gap-3,127]],cyan,2.3)
-  }
-  for(const m of s.items||[]){
-    if(m.done)continue
-    const x=rx+radarW*(m.lane+.5)/lanes
-    const y=115-min(1,(m.at-s.distance)*1.55)*52
-    block(x-3,y-2,6,4,m.type==='hazard'?'#ff526b':m.type==='box'?orange:cyan)
+  // A projected mount yields a point on the face, plus the local tangent
+  // plane used to engrave its scales and text. Positive lift is toward the eye.
+  function mount([x,y,z],dx,dy){
+    const at=(a,b,lift=0)=>project([x+dx[0]*a+dy[0]*b,y+dx[1]*a+dy[1]*b,z+dx[2]*a+dy[2]*b-lift])
+    function paint(a,b,render,lift=0){
+      const [u,v]=at(a,b,lift),[r,q]=at(a+1,b,lift),[m,n]=at(a,b+1,lift)
+      g.save();g.transform(r-u,q-v,m-u,n-v,u,v);render();g.restore()
+    }
+    // Draw a solid chamfered casting, including its edge, shadow and lip.
+    function cast(x,y,w,h,thick,face,r=4){
+      const outline=deckRim(x,y,w,h,r)
+      const near=outline.map(([a,b])=>at(a,b,thick))
+      const far=outline.map(([a,b])=>at(a,b))
+      poly(far,black,black,2)
+      for(let i=0;i<8;i++){
+        const j=(i+1)%8
+        poly([far[i],far[j],near[j],near[i]],i===0?metal:i>=6?'#233046':'#0a1220')
+      }
+      poly(near,face,black,1.6)
+      line([near[7],near[0],near[1],near[2]],'#afcced9f',1.15)
+    }
+    return {at,paint,cast}
   }
 
-  for(const d of [-1,1]){
-    g.save();g.scale(d,1)
-    const span=half-edge
-    for(const y of [42,82,124])rivet(edge-9,y)
-    if(wide&&span>135){
-      // Angled switch banks with instrument backlights and physical toggles.
-      g.save()
-      g.translate(edge+10,68);g.transform(1,-.1,.09,1,0,0)
-      const n=min(5,Math.floor((span-78)/26))
-      for(let j=0;j<n;j++){
-        const x=j*26
-        poly(rim(x,0,23,61,4),'#152034','#5a6d82',1)
-        lamp(x+5,8,j<2?color:j===2?orange:metal,13)
-        block(x+7,21,9,30,ink)
-        const y=27+((j+style)%3)*7
-        block(x+6,y-5,11,16,'#425169')
-        block(x+5,y-5,13,6,'#b9c9d1')
-        block(x+8,y-3,7,1.1,ink)
+  function nose(){
+    // Radome, chine, upper fuselage and pitot tube beyond the glass. A
+    // steeper sightline on tall phones keeps the tip above the cowling.
+    const length=3150*reach
+    const body=(a,q,height=0)=>{
+      const z=900+(length-900)*q
+      const r=width*1.12*(1-max(0,q)**1.46)*(.96+.1*sin(q*PI))
+      const y=231+(tipY*length/F-231)*q
+      return project([a*r,y+(a*a*28-height)*(1-q),z])
+    }
+    const tip=body(0,1)
+    if(!stealth){
+      line([[tip[0],tip[1]-11],tip],black,2.6)
+      line([[tip[0]-.5,tip[1]-12],tip],white,1)
+    }
+    for(const d of deckSides){
+      const patch=(l,r,near,far,c)=>poly([body(l*d,near),body(r*d,near),body(r*d,far),body(l*d,far)],c)
+      const hull=[0,.12,.31,.58,.78,.91,1]
+      for(let k=0;k<7;k++){
+        const l=k/7,r=(k+1)/7
+        const strip=[...hull.map(q=>body(d*l,q)),...hull.map(q=>body(d*r,q)).reverse()]
+        const shade=d<0?[silver,silver,silver,paint,paint,metal,ink]:[silver,silver,paint,paint,metal,'#334d70',ink]
+        poly(strip,shade[k],shade[k],.7)
       }
+      for(let j=1;j<hull.length;j++){
+        const a=hull[j-1],b=hull[j]
+        patch(.12,.28,a,b,stripe)
+        patch(.32,.35,a,b,'#354664')
+        patch(.70,.75,a,b,light)
+        if(j<5){
+          line([body(0,a),body(.45*d,a+.028),body(d,a+.02)],'#1e3453af',1.1)
+        }
+      }
+      for(let i=0;i<6;i++)patch(.48,.64,.105+i*.027,.119+i*.027,ink)
+      const ridge=[body(d*.03,1),body(d*.025,0),body(0,0)]
+      poly(ridge,d>0?white:metal)
+      line(hull.map(q=>body(d,q)),'#acdaf8',1)
+      // Canted chine extensions beside the forward fuselage. The upper lips,
+      // inset cooling grills and equipment rails share the same deck surface.
+      const ledge=tipY*.62+168*.38
+      const root=width*.86+33
+      const lip=mount([d*root,ledge*2.2,1540],[d*1.25,.37,-.47],[-d*.16,(226-ledge*2.2)/200,-3.1])
+      const p=lip.at
+      const shell=[p(0,0),p(19,11),p(190,175),p(176,200),p(-19,200)]
+      poly(shell,grad(0,ledge,0,184,silver,paint,metal),ink,1.4)
+      poly([shell[0],p(19,30),p(4,200),shell[4]],grad(0,ledge,0,175,metal,ink))
+      poly([p(13,19),p(45,49),p(66,200),p(17,200)],stripe)
+      poly([p(52,59),p(62,67),p(92,200),p(81,200)],silver)
+      line([shell[0],shell[1],shell[2]],white,2)
+      line([p(80,80),p(140,200)],metal,1.6)
+      line([p(88,88),p(149,200)],silver,1.2)
+      for(let j=0;j<5;j++){
+        const y=49+j*12
+        line([p(24,y),p(39+j*1.7,y)],ink,2)
+      }
+      const pod=p(10,27)
+      glow(...pod,15,6,light+'ba')
+      line([p(7,27),p(18,27)],light,2)
+      const activation=max(fx.magnet||0,fx.assist||0,fx.double||0,fx.slow||0,fx.shield||0)
+      if(activation>.03){
+        const p=lip.at(65,96,78)
+        p[1]-=42*activation
+        g.save();g.translate(...p);g.scale(d,1);g.globalAlpha*=activation
+        const hue=fx.magnet?gold:fx.double?'#fff2b5':fx.slow?'#ceabff':cyan
+        poly([[-17,72],[-15,3],[-8,-5],[8,-5],[15,3],[24,72]],steel(-17,0,20,0),ink,2)
+        if(fx.magnet){
+          for(let k=0;k<6;k++)oval(0,4+k*6,16,4,'#a45c1e',gold,2)
+        }else if(fx.assist){
+          oval(0,10,11,11,ink,edge,2);oval(0,10,7,7,cyan)
+          line([[0,10],[sin(t*3)*25,-15]],cyan,1.3)
+        }else for(let i=0;i<5;i++)block(-9,i*7+1,18,3,hue)
+        glow(0,4,27,22,hue+'83')
+        g.restore()
+      }
+    }
+    if(dusk){
+      g.save();g.globalAlpha*=dusk*.43
+      poly([body(-1,0),body(-1,.4),tip,body(1,.4),body(1,0)],'#142863')
       g.restore()
     }
-    for(let j=0;j<5;j++)lamp(102+j*15,31,j<=(s.combo||0)?color:metal,10)
-    const lever=wide?min(half-70,edge+140):edge+9
-    g.save();g.translate(lever,164)
-    if(!wide)g.scale(.56,.56)
-    if(d===1)g.rotate(turn*.24)
-    const y=d===1?-108:-64-48*throttle
-    // Throttle left, stick right.
-    poly([[-20,40],[-14,y+9],[12,y+8],[21,40]],grad(-16,0,16,0,'#061124','#516986','#0e1726','#010715'),ink,3)
-    for(let i=0;i<5;i++)block(-15,y+24+i*9,30,4,'#0a0e1d')
-    poly(rim(-29,y,58,41,9),grad(0,y,0,y+43,'#7895ad','#233249','#030815'),ink,3)
-    if(d===1){
-      dial(-10,y+18,10,'#230715',metal,2)
-      dial(-10,y+18,7,'#dc4435','#ff8671',1)
-      lamp(5,y+16,accent,15)
-      lamp(5,y+23,live?accent:metal,15)
-    }else{
-      for(let k=0;k<4;k++)line([[-20,y+8+k*7],[20,y+8+k*7]],k?ink:orange,3)
-    }
-    g.restore()
-    // Actuators rise from the panel as equipment locks into place.
-    const level=max(fx.magnet||0,fx.assist||0,fx.double||0,fx.slow||0,fx.shield||0)
-    if(level>0){
-      const x=wide?255:206
-      g.save();g.translate(x,32-53*level)
-      const power=fx.magnet?'#ffbd4a':fx.double?'#fff1a1':fx.slow?'#b9afff':cyan
-      poly([[-20,53*level],[-15,5],[-9,-6],[9,-6],[15,5],[20,53*level]],grad(-15,0,15,0,ink,metal,ink),'#070d1a',2)
-      if(fx.magnet){
-        for(let k=0;k<5;k++)oval(0,8+k*6,16,4,'#94591c','#ffd264',2)
-      }else if(fx.assist){
-        dial(0,8,12,'#192742',metal,1);dial(0,8,7,cyan)
-        line([[0,8],[sin(t*3)*42,-28]],cyan,2)
-      }else if(fx.double){
-        poly(rim(-26,1,52,26,3),'#573400',orange,1.3)
-        g.save();g.scale(d,1);text('2×',0,14,20,white);g.restore()
-      }else for(let i=0;i<4;i++)lamp(-10,3+i*7,power,20)
-      glow(0,3,37,24,power+'9e')
-      g.restore()
-    }
-    g.restore()
   }
-  if(warning||s.shieldHit>.01){
-    glow(0,33,half,92,color+'30')
-    for(const d of [-1,1])lamp(d*58-5,18,color,10)
+
+  function windshield(){
+    const top=-horizon/scale,bottom=350
+    // The canopy bow curves out of sight above the pilot. The two inner
+    // rails extend towards the nose, leaving glass visible on both sides.
+    for(const d of deckSides){
+      g.save();g.scale(d,1)
+      const jamb=half*(compact?.90:.84)
+      const roof=[[half*1.04,top-40],[half*.81,top-10],[half*.958,top+29],[half*1.02,top+83]]
+      poly(roof,steel(half*.91,top-13,half*.89,top+42),black,2.4)
+      line([[half*.84,top-7],roof[2],roof[3]],edge,1.6)
+      // Faint ghost of the instrument lighting reflected on the canopy.
+      g.save();g.globalAlpha*=.064+.03*dusk
+      g.translate(half*.71,128);g.transform(.96,-.34,.18,1,0,0)
+      poly(deckRim(-62,-23,124,46,7),light)
+      for(let i=0;i<6;i++)block(-56+19*i,-31,15,5,light)
+      line([[-54,-9],[-20,-9],[-10,1],[15,1],[20,-5],[48,-5]],white,1.4)
+      oval(-38,5,11,11,null,white,2)
+      g.restore()
+      const seal=[[half*1.08,top+(bottom-top)*.31],[jamb,153],[jamb*.765,233],[jamb*.55,296]]
+      const back=seal.map(([x,y],i)=>[x+12+i*8,y+7])
+      poly([...seal,...back.slice().reverse()],steel(jamb-40,105,jamb+56,159),black,3)
+      line(seal,'#9bb8cb',1.8)
+      line(back,black,6)
+      line([[jamb+15,151],[jamb*.77+19,233]],metal,5)
+      poly([[half*.95,top+7],[half,top+23],[half,top+56],[half*.65,top+129]],'#c5ebff0d')
+      line([[half*.95,top+29],[half*.67,top+111]],'#d7faff22',1.4)
+      const joint=[jamb+8,158]
+      g.save();g.translate(...joint);g.rotate(-.78)
+      poly(deckRim(-32,-13,75,30,7),grad(0,-14,0,17,edge,'#33485e','#0b1225'),black,2)
+      for(const x of [-21,29])bolt(x,1,4)
+      block(-11,-4,29,9,ink)
+      for(let j=0;j<4;j++)block(-9+j*6.5,-2,4,5,j>1?metal:status)
+      g.restore()
+      const sill=[[half*1.08,124],[jamb,184],[half*.50,232],[0,263],[0,500],[half*1.2,500]]
+      poly(sill,grad(0,144,0,366,ambient,'#131e30','#060c17',black),black,4)
+      line(sill.slice(0,4),'#adcfed',2)
+      line([[half+12,171],[jamb,201],[half*.66,235]],ink,10)
+      line([[half+12,171],[jamb,201],[half*.66,235]],light,2)
+      for(let j=0;j<5;j++)bolt(half*(.885-.039*j),217+j*5)
+      g.restore()
+    }
+    if(s.shieldHit>.01)glow(0,98,half,355,'#96faff8c')
+    else if(impact>.1)glow(0,240,half,208,'#ff3a2269')
+  }
+
+  function horizonGauge(r){
+    oval(0,0,r+10,r+10,steel(-r,-r,r,r),black,2)
+    oval(0,0,r+6,r+6,'#050812',edge,.8)
+    oval(0,0,r,r,'#0f5e9e',metal,2)
+    g.save();g.clip()
+    g.rotate(-turn*.54)
+    g.translate(0,(surge-.45)*6+eyeY)
+    block(-r,-r,r*2,r,grad(0,-r,0,0,'#082a51','#1388bc'))
+    block(-r,0,r*2,r*1.4,grad(0,0,0,r,'#b77548','#46251c'))
+    line([[-r,0],[r,0]],white,1.7)
+    for(let i=-4;i<=4;i++)if(i){
+      const a=i%2?9:18
+      line([[-a,9*i],[a,9*i]],'#e7f9ff',1.2)
+    }
+    g.restore()
+    for(let i=-6;i<=6;i++){
+      const a=i*.235,k=r-(i%2?3:9)
+      line([[sin(a)*(r+3),-cos(a)*(r+3)],[sin(a)*k,-cos(a)*k]],white,1.45)
+    }
+    const bird=[[-r*.85,0],[-14,0],[-8,6],[0,0],[8,6],[14,0],[r*.85,0]]
+    line(bird,ink,5);line(bird,'#ffd27e',2.5)
+    poly([[-5,-r+5],[0,-r+13],[5,-r+5]],gold)
+    glow(-r*.32,-r*.55,r*.6,r*.27,'#dafdff3a')
+  }
+  function dial(r,ratio,lit){
+    oval(0,0,r+4,r+4,steel(-r,-r,r,r),ink,2)
+    oval(0,0,r,r,ink,metal,2)
+    for(let i=0;i<=20;i++){
+      const a=(i/20-.5)*4.8, u=sin(a),v=-cos(a)
+      const end=r-(i%5?4:9)
+      line([[u*(r-1),v*(r-1)],[u*end,v*end]],i>17?gold:lit,i%5?1:2)
+    }
+    const a=(ratio-.5)*4.8
+    line([[0,0],[sin(a)*(r-5),-cos(a)*(r-5)]],gold,2.3)
+    oval(0,0,4,4,metal,edge,1.2)
+  }
+
+  function instruments(){
+    const span=compact?133:178
+    // Back of the panel, soft-touch glare shield and its folded leading edge.
+    const center=mount([0,191,700],[1,0,0],[0,.88,-.18])
+    for(const d of deckSides){
+      const profile=[[0,230,898],[89,230,898],[span+146,204,727],[span+217,192,578],[span+176,351,525],[0,451,694]]
+      const fascia=profile.map(([x,y,z])=>project([d*x,y,z]))
+      poly(fascia,grad(0,162,0,371,'#283c55','#0a1121','#080c16'),black,3)
+      line(fascia.slice(0,4),edge,2)
+      const brow=profile.slice(0,4).map(([x,y,z])=>project([x*d,y-25,z-26]))
+      poly([...brow,...fascia.slice(0,4).reverse()],grad(0,145,0,221,ambient,'#162335',black),ink,1.5)
+      line(brow,'#acc8dc',1.4)
+      for(let k=0;k<6;k++){
+        const z=856-k*10
+        line([project([d*(110+k*10),204-k*.7,z]),project([d*(120+k*10),211-k*.7,z-7])],ink,2.9)
+      }
+    }
+    const gaugeR=compact?45:49
+    center.cast(-82,-20,164,220,12,grad(0,171,0,365,'#556b84','#121d2e','#060b12'),16)
+    center.paint(0,0,()=>{
+      poly(deckRim(-68,-13,136,30,6),'#061323',metal,1.5)
+      caption((s.craft||'vector').toUpperCase(),0,2,compact?17:14,light)
+      for(const d of deckSides)for(let k=0;k<3;k++){
+        const x=d*(48+k*7)
+        block(x-2,-3,4,10,k<=(s.combo||0)?light:metal)
+      }
+      for(const d of deckSides)for(const y of [32,136])bolt(d*63,y,4)
+      glow(0,5,75,20,light+'45')
+      g.translate(0,82);horizonGauge(gaugeR)
+    },12)
+    for(const d of deckSides){
+      // Port and starboard displays face inward. Their glass reflects sky light.
+      const side=mount([d*(84+span*.5),205-span*.12,685-span*tilt*.5],[1,-.12*d,-tilt*d],[0,.81,-.155])
+      side.cast(-span*.5,-7,span,166,11,steel(-270,180,230,290),9)
+      const mw=span-20
+      side.cast(-mw*.5,7,mw,115,18,'#010811',7)
+      side.paint(0,67,()=>{
+        const edgeX=mw*.5-4
+        poly(deckRim(-edgeX,-55,edgeX*2,102,6),grad(0,-55,0,50,'#0d3043','#051220','#071b29'),'#3c7083',1)
+        for(let i=0;i<19;i++)block(-edgeX+2,-51+i*5,edgeX*2-4,.65,'#9becff11')
+        if(d<0)engineDisplay(edgeX)
+        else routeDisplay(edgeX)
+        poly([[-edgeX+6,-53],[edgeX-6,-53],[edgeX-5,-38],[-edgeX+3,-21]],'#d5f8ff0f')
+        for(let j=0;j<6;j++){
+          const x=(j-2.5)*mw/6
+          poly(deckRim(x-7,61,14,14,2),metal,black,1.8)
+          block(x-4,65,8,3,j<(s.lives??3)?light:'#273750')
+        }
+      },18)
+      side.paint(0,0,()=>{
+        for(const k of deckSides)for(const y of [3,143])bolt((span*.5-8)*k,y)
+      },12)
+      side.paint(0,-15,()=>{
+        for(let i=0;i<9;i++){
+          const x=(i-4)*(span-12)/9
+          const active=i/9<power
+          block(x-6,0,13,8,black)
+          block(x-5,2,11,4,active?i>6?gold:status:metal)
+        }
+      })
+    }
+  }
+  function engineDisplay(x){
+    const at=-x+9
+    caption('KM/H',at,-38,compact?16:12,light,'left')
+    caption(speed,at,-8,compact?31:35,white,'left')
+    if(!compact){
+      g.save();g.translate(x-34,-18)
+      dial(25,power,light)
+      g.restore()
+    }
+    line([[at,14],[x-8,14]],'#45677b',1)
+    caption('ALT',at,30,compact?14:12,light,'left')
+    caption(round(altitude)+' M',x-8,30,compact?16:18,white,'right')
+  }
+  function routeDisplay(x){
+    const n=s.lanes||3
+    const radarWidth=compact?43:57
+    const meters=approach?.meters??1000*(1-s.distance)
+    const eta=approach?.seconds??meters*3.6/max(1,speed)
+    const start=x-radarWidth-4,step=radarWidth/n
+    const lane=approach?.lane??s.lane
+    const fs=compact?14:17
+    const at=-x+6
+    caption('GATE',at,-38,compact?14:12,light,'left')
+    caption(round(meters)+'m',at,-15,fs,white,'left')
+    caption((Math.ceil(eta*10)/10).toFixed(1)+'s',at,9,fs,meters<160?gold:cyan,'left')
+    for(let k=0;k<n;k++){
+      const l=start+k*step
+      block(l+1,-48,step-2,87,k===lane?'#1d5065':'#03121e')
+      block(l+1,28-meters*.074,step-2,2,k===lane?cyan:metal)
+    }
+    for(const item of s.items||[]){
+      if(item.done)continue
+      const cx=start+step*(item.lane+.5)
+      const y=28-(item.at-s.distance)*74
+      if(item.type==='hazard')poly([[cx-4,y+3],[cx,y-4],[cx+4,y+3]],'#ff5774')
+      else if(item.type==='box')block(cx-3,y-3,6,6,gold)
+      else poly([[cx,y-4],[cx+3,y],[cx,y+4],[cx-3,y]],cyan)
+    }
+    const px=start+((s.ship??s.lane)+.5)*step
+    line([[px-4,37],[px,30],[px+4,37]],white,1.8)
+    const active=fx.shield?'SHIELD':fx.magnet?'MAG':fx.slow?'SLOW':fx.assist?'SCAN':fx.double?'2×':''
+    caption(active||(s.lives==null?'FREE':s.lives===1?'1 LIFE':s.lives+' LIVES'),at,32,compact?12:13,status,'left')
+  }
+
+  function switchBank(d){
+    const x=compact?224:296
+    const bank=mount([d*x,190,644],[d*.76,-.13,-.36],[0,.49,-.48])
+    bank.cast(0,0,312,209,11,grad(0,197,0,400,'#1a2c43','#101826','#03070d'),10)
+    for(let j=0;j<3;j++){
+      const y=j*54+10
+      bank.cast(10,y,205,48,15,'#0a1020',5)
+      for(let i=0;i<7;i++){
+        const X=27+i*28
+        const c=(j*5+i+round(reach*10))%6
+        const color=c===2?gold:c===0?status:c>2?light:metal
+        bank.paint(X,y+23,()=>{
+          poly(deckRim(-11,-17,22,35,3),grad(0,-16,0,18,'#38485e','#141c29'),black,1.5)
+          block(-7,-13,14,4,color)
+          if(c!==1)glow(0,-12,14,9,color+'5d')
+          if(j===1){
+            oval(0,5,8,7,'#111321',edge,1)
+            line([[0,6],[c-4,-1]],white,1.2)
+          }else{
+            block(-4,-5,8,18,black)
+            const v=c%2?3:10
+            line([[0,7],[0,v-5]],edge,5)
+            block(-6,v-5,12,4,'#d0dfef')
+          }
+        },15)
+      }
+    }
+    if(half>684){
+      for(let i=0;i<2;i++)bank.paint(262,46+i*80,()=>dial(30,i?power:min(1,altitude/560),i?gold:cyan),17)
+    }
+  }
+
+  function lever(d){
+    const x=compact?231:312
+    const stick=d>0
+    // Rotate a mechanical linkage around a fixed pivot below the visible seat.
+    const rotation=stick?turn*.35:0
+    const pitch=stick?.08:(power-.54)*.69
+    const forward=sin(pitch),upright=cos(pitch)
+    const basisX=[cos(rotation),sin(rotation),-.13*d]
+    const basisY=[-sin(rotation)*upright,cos(rotation)*upright,-forward]
+    const length=stick?120:93
+    const lift=stick?0:power*18
+    const base=[d*x,278,508]
+    const top=base.map((v,i)=>v-length*basisY[i])
+    top[1]-=lift
+    const rig=mount(top,basisX,basisY)
+    const width=stick?14:21
+    rig.cast(-width,8,width*2,139,14,steel(...rig.at(-width,80),...rig.at(width,80)),5)
+    for(let i=0;i<8;i++){
+      const y=36+i*9
+      rig.cast(-width-2,y,width*2+4,5,19,i%3===0?'#45546b':'#17263c',2)
+    }
+    if(stick){
+      rig.cast(-34,-18,68,57,19,steel(...rig.at(-32,-14),...rig.at(32,8)),13)
+      rig.cast(-30,-12,60,46,32,grad(0,194,0,296,'#374a62','#0d1824','#192b39'),10)
+      rig.paint(0,9,()=>{
+        oval(-12,0,13,13,ink,edge,1)
+        oval(-12,0,10,10,grad(0,-10,0,10,'#ffb995','#df351e','#92232b'),black,1)
+        line([[-17,-6],[-14,-8],[-9,-8]],'#ffcabe',1.7)
+        poly(deckRim(6,-10,16,20,4),metal,black,1.5)
+        for(let i=0;i<3;i++)block(8,-7+i*5,12,2.4,i<2?cyan:status)
+        for(const d of deckSides)block(d*16-9,15,16,2.5,black)
+        glow(14,0,14,10,light+'3e')
+      },33)
+      rig.paint(0,0,()=>{
+        line([[-26,-6],[-18,-14],[15,-14]],edge,1.1)
+      },31)
+    }else{
+      for(const side of deckSides){
+        const x=side*24
+        rig.cast(x-23,-10,46,44,19,steel(...rig.at(0,-8),...rig.at(0,36)),7)
+        rig.cast(x-21,-6,42,38,27,'#141c2a',6)
+        rig.paint(x,0,()=>{
+          for(let j=0;j<5;j++)block(-16,j*6,32,3,j?metal:gold)
+          for(let j=0;j<3;j++)block(-14+j*11,-11,7,3,j/3<power?gold:ink)
+        },28)
+      }
+    }
+  }
+
+  g.save()
+  g.globalAlpha*=pov
+  g.translate(w*.5,horizon+h*(1-pov)*.73)
+  g.scale(scale,scale)
+  g.rotate(turn*.036)
+  g.lineJoin='round'
+  nose()
+  windshield()
+  instruments()
+  for(const d of deckSides)switchBank(d)
+  for(const d of deckSides)lever(d)
+  if(fx.shield>.1||warn){
+    const col=warn?'#ff7060':'#43dffa'
+    glow(0,174,130,51,col+'3c')
+    for(const d of deckSides)glow(half*d,192,half*.32,178,col+'48')
   }
   g.restore()
 }

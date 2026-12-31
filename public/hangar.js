@@ -123,8 +123,11 @@ export function howToFly(fleet){
     ${cockpitNav('How to play',fleet.credits)}
     <div class="bay-columns">
       <div><h3>Steer through the answer</h3>
-        <p>Tap an answer gate, swipe sideways or steer with A / D, the arrow keys or 1–4. Press C or use the camera button to switch between chase and cockpit views. Your position at the line decides the answer.</p>
-        <p>All flights mix model basics, study tools and responsible use. Your speed rises with every gate. A fourth lane opens on the next gate at ${rules.fourthLane} points. Watch the numbered lane hint below the runway.</p>
+        <p>Tap a gate or pickup, swipe sideways or steer with A / D, the arrow keys or 1–4. The highlighted runway lane shows where your aircraft is. Steer early enough to cross the lane divider before you reach the striped gate line.</p>
+        <p>Press C or use the camera button to switch between chase and cockpit views. The right cockpit display shows the gate distance, estimated arrival time and a map of upcoming objects.</p>
+        <h3>Read the approach</h3>
+        <p>The top clock counts down to the answer gate. Below the runway, a second clock tracks the next object. The strip marks each box with a gold square, each crystal with a blue diamond and each hazard with a red triangle. An arrow at the edge points to a lane outside your view.</p>
+        <p>Flights mix model basics, study tools and responsible use. Speed rises with every gate. A fourth lane opens on the next gate at ${rules.fourthLane} points.</p>
         <h3>Free Play or Ranked</h3>
         <p>Free Play has unlimited lives. Land whenever you want a report. Ranked starts with three lives. Each wrong answer costs one life, even with a shield. After your last life, review your rank change against a simulated leaderboard.</p>
         <p>Landing early or leaving an active Ranked flight costs 15 RP, down to zero. Only completed Ranked results can raise RP. Flight credits are separate.</p>
